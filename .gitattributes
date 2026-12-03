@@ -6,6 +6,9 @@
 *.py  text eol=lf
 *.cjs text eol=lf
 
+# git hook 没有扩展名，上面几条管不到；CRLF 会让 sh 直接失败
+ledger/tools/git-hooks/* text eol=lf
+
 # 二进制，不做任何转换
 *.png binary
 *.jpg binary
