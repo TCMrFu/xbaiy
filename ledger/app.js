@@ -1,0 +1,846 @@
+(() => {
+  'use strict';
+
+  // ---------- helpers ----------
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(36).slice(2));
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const now = () => Date.now();
+
+  // ---------- presets ----------
+  const KINDS = [
+    { id: 'email', name: '邮箱' },
+    { id: 'phone', name: '手机号' },
+    { id: 'social', name: '社交账号' }
+  ];
+  const kindName = id => (KINDS.find(k => k.id === id) || KINDS[0]).name;
+  const PRESETS = [
+    ['微信', 'weixin.qq.com', '社交', '#07c160'], ['QQ', 'qq.com', '社交', '#12b7f5'],
+    ['支付宝', 'alipay.com', '金融', '#1677ff'], ['微博', 'weibo.com', '社交', '#e6162d'],
+    ['抖音', 'douyin.com', '内容', '#161823'], ['快手', 'kuaishou.com', '内容', '#ff4906'],
+    ['小红书', 'xiaohongshu.com', '内容', '#ff2442'], ['哔哩哔哩', 'bilibili.com', '内容', '#fb7299'],
+    ['知乎', 'zhihu.com', '内容', '#0066ff'], ['豆瓣', 'douban.com', '内容', '#2e963f'],
+    ['网易云音乐', 'music.163.com', '内容', '#e60026'], ['QQ音乐', 'y.qq.com', '内容', '#31c27c'],
+    ['爱奇艺', 'iqiyi.com', '内容', '#00be06'], ['腾讯视频', 'v.qq.com', '内容', '#ff6600'],
+    ['优酷', 'youku.com', '内容', '#28a5f4'], ['芒果TV', 'mgtv.com', '内容', '#ff6600'],
+    ['淘宝', 'taobao.com', '购物', '#ff5000'], ['天猫', 'tmall.com', '购物', '#e60012'],
+    ['京东', 'jd.com', '购物', '#e1251b'], ['拼多多', 'pinduoduo.com', '购物', '#e02e24'],
+    ['闲鱼', 'goofish.com', '购物', '#ff6a00'], ['美团', 'meituan.com', '生活', '#ffd100'],
+    ['饿了么', 'ele.me', '生活', '#0085ff'], ['大众点评', 'dianping.com', '生活', '#ff6633'],
+    ['携程', 'ctrip.com', '出行', '#2577e3'], ['去哪儿', 'qunar.com', '出行', '#00a0e9'],
+    ['12306', '12306.cn', '出行', '#3b7cff'], ['滴滴出行', 'didiglobal.com', '出行', '#ff7f41'],
+    ['高德地图', 'amap.com', '出行', '#1a73e8'], ['百度地图', 'map.baidu.com', '出行', '#3385ff'],
+    ['百度网盘', 'pan.baidu.com', '工具', '#0066ff'], ['阿里云盘', 'alipan.com', '工具', '#1a73e8'],
+    ['GitHub', 'github.com', '开发', '#24292f'], ['Gitee', 'gitee.com', '开发', '#c71d23'],
+    ['GitLab', 'gitlab.com', '开发', '#fc6d26'], ['Stack Overflow', 'stackoverflow.com', '开发', '#f48024'],
+    ['掘金', 'juejin.cn', '开发', '#1e80ff'], ['CSDN', 'csdn.net', '开发', '#fc5531'],
+    ['Notion', 'notion.so', '效率', '#111111'], ['飞书', 'feishu.cn', '效率', '#3370ff'],
+    ['钉钉', 'dingtalk.com', '效率', '#3296fa'], ['企业微信', 'work.weixin.qq.com', '效率', '#2dc100'],
+    ['腾讯会议', 'meeting.tencent.com', '效率', '#2e7dff'], ['Zoom', 'zoom.us', '效率', '#2d8cff'],
+    ['Slack', 'slack.com', '效率', '#4a154b'], ['Google', 'google.com', '海外', '#4285f4'],
+    ['Gmail', 'mail.google.com', '海外', '#ea4335'], ['Outlook', 'outlook.com', '海外', '#0078d4'],
+    ['Apple', 'apple.com', '海外', '#555555'], ['Microsoft', 'microsoft.com', '海外', '#0078d4'],
+    ['Amazon', 'amazon.com', '海外', '#ff9900'], ['Netflix', 'netflix.com', '海外', '#e50914'],
+    ['Spotify', 'spotify.com', '海外', '#1db954'], ['Steam', 'steampowered.com', '游戏', '#1b2838'],
+    ['Epic Games', 'epicgames.com', '游戏', '#313131'], ['PlayStation', 'playstation.com', '游戏', '#0070d1'],
+    ['Xbox', 'xbox.com', '游戏', '#107c10'], ['ChatGPT', 'chatgpt.com', 'AI', '#10a37f'],
+    ['Claude', 'claude.ai', 'AI', '#d97757'], ['Gemini', 'gemini.google.com', 'AI', '#4285f4'],
+    ['DeepSeek', 'deepseek.com', 'AI', '#4d6bfe'], ['Kimi', 'kimi.com', 'AI', '#6c5ce7'],
+    ['通义千问', 'tongyi.aliyun.com', 'AI', '#615ced'], ['豆包', 'doubao.com', 'AI', '#4d6bfe'],
+    ['Midjourney', 'midjourney.com', 'AI', '#333333'], ['Figma', 'figma.com', '设计', '#f24e1e'],
+    ['Canva', 'canva.com', '设计', '#00c4cc'], ['Dropbox', 'dropbox.com', '工具', '#0061ff'],
+    ['Cloudflare', 'cloudflare.com', '开发', '#f6821f'], ['Vercel', 'vercel.com', '开发', '#000000'],
+    ['npm', 'npmjs.com', '开发', '#cb3837'], ['Docker', 'docker.com', '开发', '#2496ed'],
+    ['PayPal', 'paypal.com', '金融', '#003087'], ['招商银行', 'cmbchina.com', '金融', '#c7000b'],
+    ['工商银行', 'icbc.com.cn', '金融', '#c8102e'], ['建设银行', 'ccb.com', '金融', '#005bac'],
+    ['中国银行', 'boc.cn', '金融', '#c7000b']
+  ];
+  const findPreset = name => PRESETS.find(p => p[0] === name);
+  const categories = ['全部', ...[...new Set(PRESETS.map(p => p[2]))]];
+
+  // ---------- state ----------
+  const KEY = 'ledger.v1';
+  const empty = () => ({ v: 1, identities: [], accounts: [], deleted: {}, clock: 0 });
+  function load() {
+    try {
+      const s = JSON.parse(localStorage.getItem(KEY));
+      if (s && Array.isArray(s.identities) && Array.isArray(s.accounts)) {
+        s.deleted = s.deleted || {};
+        s.clock = s.clock || 0;
+        return s;
+      }
+    } catch { /* corrupt store starts fresh */ }
+    return empty();
+  }
+  let state = load();
+  // Logical clock: every local mutation gets a monotonic counter. Sync merges by this,
+  // never by the device's wall clock (see remediation item P1-4).
+  function touch(item) {
+    state.clock = (state.clock || 0) + 1;
+    if (item) { item.clock = state.clock; item.updatedAt = Date.now(); }
+    return state.clock;
+  }
+  function commit() {
+    localStorage.setItem(KEY, JSON.stringify(state));
+    render();
+  }
+  let masked = localStorage.getItem('ledger.mask') !== '0';
+  const ui = { tab: 'wallet', kind: 'email', cat: '全部', focus: null, active: 0, revealed: new Set() };
+  const shown = (v, id) => (!masked || ui.revealed.has(id)) ? esc(v) : '<span class="masked">' + '•'.repeat(Math.min(14, Math.max(6, String(v ?? '').length))) + '</span>';
+
+  function toast(text, undo) {
+    const el = $('#toast');
+    el.innerHTML = esc(text) + (undo ? '<button id="undoBtn">撤销</button>' : '');
+    el.hidden = false;
+    clearTimeout(el._timer);
+    el._timer = setTimeout(() => { el.hidden = true; }, undo ? 6000 : 2400);
+    if (undo) $('#undoBtn').onclick = () => { undo(); el.hidden = true; };
+  }
+
+  // Clipboard API 在部分 Android WebView 里会拒绝，降级到 execCommand
+  async function copyText(text) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return;
+    } catch (e) { /* 落到下面的兜底 */ }
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.cssText = 'position:fixed;left:-9999px;top:0';
+    document.body.appendChild(ta);
+    ta.select();
+    ta.setSelectionRange(0, text.length);
+    const ok = document.execCommand('copy');
+    ta.remove();
+    if (!ok) throw new Error('copy failed');
+  }
+
+  // ---------- sheet ----------
+  function openSheet(title, body, footer) {
+    closeSheet();
+    $('#sheetRoot').innerHTML = `<div class="sheet-backdrop"><div class="sheet" role="dialog" aria-modal="true">
+      <div class="sheet-bar"><button id="sheetCancel">取消</button><span class="t">${esc(title)}</span>${footer ? '<span id="sheetFooter"></span>' : '<button id="sheetClose">关闭</button>'}</div>
+      <div class="sheet-body">${body}</div>
+    </div></div>`;
+    if (footer) $('#sheetFooter').innerHTML = footer;
+    $('.sheet-backdrop').addEventListener('click', e => { if (e.target.classList.contains('sheet-backdrop')) closeSheet(); });
+    $('#sheetCancel').onclick = closeSheet;
+    if ($('#sheetClose')) $('#sheetClose').onclick = closeSheet;
+  }
+  function closeSheet() { $('#sheetRoot').innerHTML = ''; }
+  function askPassword(title) {
+    return new Promise(resolve => {
+      openSheet(title, '<div class="field"><label>备份密码</label><input id="askP" type="password" autocomplete="current-password"></div>', '<button class="btn" id="askOk">解锁</button>');
+      $('#askOk').onclick = () => { const v = $('#askP').value; closeSheet(); resolve(v); };
+      $('#askP').onkeydown = e => { if (e.key === 'Enter') $('#askOk').click(); };
+      setTimeout(() => $('#askP')?.focus(), 50);
+    });
+  }
+
+  // ---------- render ----------
+  function render() {
+    $('#summary').textContent = `${state.identities.length} 个身份 · ${state.accounts.length} 个网站与 App`;
+    $('#btnMask').classList.toggle('off', !masked);
+    renderKinds();
+    renderWallet();
+    renderSites();
+    renderMap();
+  }
+  function renderKinds() {
+    $('#kindSeg').innerHTML = KINDS.map(k => `<button data-kind="${k.id}" class="${ui.kind === k.id ? 'on' : ''}">${k.name} ${state.identities.filter(i => i.type === k.id).length}</button>`).join('');
+  }
+  function accountsOf(id) { return state.accounts.filter(a => (a.identityIds || []).includes(id)); }
+  function renderWallet() {
+    const list = state.identities.filter(i => i.type === ui.kind).sort((a, b) => (a.order ?? 1e9) - (b.order ?? 1e9));
+    $('#wallet').innerHTML = list.length ? list.map(i => `
+      <div class="wcard ${esc(i.type)}${i.value.length > 20 ? ' dense' : ''}" data-id="${i.id}" draggable="true">
+        ${i.type === 'phone' ? '<div class="sim-chip" aria-hidden="true"></div>' : ''}
+        <div class="card-top"><span>${kindName(i.type)}</span><span class="card-kind">${esc(i.label || '未命名')}</span></div>
+        <div><div class="card-value">${shown(i.value, i.id)}</div><div class="card-label">${esc(i.notes || '')}</div></div>
+        <div class="card-foot">
+          <div><div class="card-count">${accountsOf(i.id).length}</div><span>个网站与 App</span></div>
+          <div class="card-actions">
+            <button data-eye="${i.id}" title="临时显示"><svg viewBox="0 0 24 24"><path d="M2.5 12s3.6-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.6 6.5-9.5 6.5S2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="2.6"/></svg></button>
+            <button data-copy="${i.id}" title="复制"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg></button>
+            <button data-edit-id="${i.id}" title="编辑"><svg viewBox="0 0 24 24"><path d="m14 5 5 5M4 20l4.5-1 11-11a2 2 0 0 0-3-3l-11 11L4 20Z"/></svg></button>
+          </div>
+        </div>
+      </div>`).join('') : '<div class="empty">这个分类还没有身份卡。点下面的按钮添加。</div>';
+    $('#dots').innerHTML = list.map((_, k) => `<i class="${k === ui.active ? 'on' : ''}"></i>`).join('');
+    $('#wallet').onscroll = () => {
+      const w = $('#wallet');
+      const idx = Math.round(w.scrollLeft / (w.firstElementChild?.getBoundingClientRect().width + 16 || 1));
+      if (idx !== ui.active) { ui.active = Math.max(0, Math.min(list.length - 1, idx)); $$('#dots i').forEach((d, k) => d.classList.toggle('on', k === ui.active)); }
+    };
+  }
+  function renderSites() {
+    const list = state.accounts.filter(a => ui.cat === '全部' || a.category === ui.cat);
+    $('#siteFilters').innerHTML = categories.map(c => `<button data-cat="${esc(c)}" class="${ui.cat === c ? 'on' : ''}">${esc(c)}</button>`).join('');
+    $('#siteList').innerHTML = list.length ? list.map(a => {
+      const p = findPreset(a.name);
+      const color = a.color || p?.[3] || '#8e8eff';
+      const links = (a.identityIds || []).map(id => state.identities.find(i => i.id === id)?.value).filter(Boolean);
+      return `<div class="site-row" data-id="${a.id}" draggable="true">
+        <div class="site-icon" style="background:${esc(color)}">${esc(a.name.slice(0, 1).toUpperCase())}</div>
+        <div class="site-meta">
+          <div class="site-name">${esc(a.name)}${a.category ? `<span class="tag">${esc(a.category)}</span>` : ''}</div>
+          ${a.handle ? `<div class="site-handle">账号：${shown(a.handle, a.id)}</div>` : ''}
+          ${links.length ? `<div class="site-links">${links.map(v => shown(v, a.id)).join(' · ')}</div>` : '<div class="site-links">未关联身份</div>'}
+        </div>
+        <div class="site-actions">
+          <button data-eye="${a.id}" title="临时显示"><svg viewBox="0 0 24 24"><path d="M2.5 12s3.6-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.6 6.5-9.5 6.5S2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="2.6"/></svg></button>
+          <button data-edit-acc="${a.id}" title="编辑"><svg viewBox="0 0 24 24"><path d="m14 5 5 5M4 20l4.5-1 11-11a2 2 0 0 0-3-3l-11 11L4 20Z"/></svg></button>
+        </div>
+      </div>`;
+    }).join('') : '<div class="empty">这里还没有网站。点右下角的加号添加。</div>';
+  }
+  // 打码后所有身份都是等长圆点，关系图里必须另有办法区分：颜色跟身份走，文字优先用标签。
+  // 位置取模保证相邻身份一定不同色；label 为空时退到「类型 + 序号」，序号按同类型内的真实次序算。
+  const colorOf = id => 'var(--id-' + (state.identities.findIndex(x => x.id === id) % 8 + 1) + ')';
+  function mapNames() {
+    const seq = {};
+    return i => {
+      seq[i.type] = (seq[i.type] || 0) + 1;
+      if (!masked) return esc(i.value);
+      return i.label ? esc(i.label) : esc(kindName(i.type) + ' ' + seq[i.type]);
+    };
+  }
+  function renderMap() {
+    const left = state.identities;
+    const right = state.accounts;
+    if (!left.length || !right.length) { $('#map').innerHTML = '<div class="empty">至少添加一个身份和一个网站，关系图才会出现。</div>'; return; }
+    const related = id => {
+      if (!ui.focus) return true;
+      if (ui.focus.startsWith('i:')) { const fid = ui.focus.slice(2); return id === fid || (state.accounts.find(a => a.id === id)?.identityIds || []).includes(fid); }
+      const acc = state.accounts.find(a => a.id === ui.focus.slice(2));
+      return id === ui.focus.slice(2) || (acc?.identityIds || []).includes(id);
+    };
+    const nameOf = mapNames();
+    $('#map').innerHTML = `
+      <svg id="mapLines" aria-hidden="true"></svg>
+      <div class="map-col"><h3>身份</h3>${left.map(i => `<button class="map-node ${ui.focus === 'i:' + i.id ? 'focus' : ''} ${related(i.id) ? '' : 'dim'}" data-focus="i:${i.id}" data-id="${i.id}"><span class="node-dot" style="background:${colorOf(i.id)}"></span><span class="node-text">${nameOf(i)}</span></button>`).join('')}</div>
+      <div class="map-col"><h3>网站与 App</h3>${right.map(a => `<button class="map-node ${ui.focus === 'a:' + a.id ? 'focus' : ''} ${related(a.id) ? '' : 'dim'}" data-focus="a:${a.id}" data-id="${a.id}"><span class="node-dot" style="background:${findPreset(a.name)?.[3] || '#8e8eff'}"></span><span class="node-text">${esc(a.name)}</span></button>`).join('')}</div>`;
+    requestAnimationFrame(drawLines);
+  }
+  function drawLines() {
+    const wrap = $('#map');
+    const svg = $('#mapLines');
+    if (!wrap || !svg) return;
+    const box = wrap.getBoundingClientRect();
+    svg.setAttribute('viewBox', `0 0 ${box.width} ${box.height}`);
+    let out = '';
+    state.accounts.forEach(a => (a.identityIds || []).forEach(id => {
+      const l = $(`[data-focus="i:${id}"]`, wrap);
+      const r = $(`[data-focus="a:${a.id}"]`, wrap);
+      if (!l || !r) return;
+      const lb = l.getBoundingClientRect(), rb = r.getBoundingClientRect();
+      const x1 = lb.right - box.left, y1 = lb.top + lb.height / 2 - box.top;
+      const x2 = rb.left - box.left, y2 = rb.top + rb.height / 2 - box.top;
+      const mx = (x1 + x2) / 2;
+      const active = ui.focus === 'i:' + id || ui.focus === 'a:' + a.id;
+      const dim = ui.focus && !active;
+      out += `<path d="M${x1} ${y1} C${mx} ${y1},${mx} ${y2},${x2} ${y2}" fill="none" stroke="${colorOf(id)}" stroke-opacity="${dim ? .06 : active ? .9 : .55}" stroke-width="${dim ? 1 : active ? 2.6 : 2}"/>`;
+    }));
+    svg.innerHTML = out;
+  }
+
+  // ---------- forms ----------
+  function identityForm(id) {
+    const item = id ? state.identities.find(x => x.id === id) : null;
+    const type = item?.type || ui.kind;
+    openSheet(item ? '编辑身份' : '添加身份', `
+      <div class="field"><label>类型</label><select id="fType">${KINDS.map(k => `<option value="${k.id}" ${type === k.id ? 'selected' : ''}>${k.name}</option>`).join('')}</select></div>
+      <div class="field"><label>${type === 'phone' ? '手机号' : type === 'email' ? '邮箱地址' : '账号名'}</label><input id="fValue" value="${esc(item?.value || '')}" autocapitalize="off" spellcheck="false"></div>
+      <div class="field"><label>标签</label><input id="fLabel" value="${esc(item?.label || '')}" placeholder="主力、小号、工作…"></div>
+      <div class="field"><label>备注</label><textarea id="fNotes" placeholder="运营商、是否实名、找回方式">${esc(item?.notes || '')}</textarea></div>
+      ${item ? '<button class="btn danger" id="fDelete">删除这个身份</button>' : ''}
+    `, `<button class="btn" id="fSave">保存</button>`);
+    $('#fSave').onclick = () => {
+      const value = $('#fValue').value.trim();
+      if (!value) return toast('请填写账号');
+      const data = { type: $('#fType').value, value, label: $('#fLabel').value.trim(), notes: $('#fNotes').value.trim() };
+      if (item) { Object.assign(item, data); touch(item); }
+      else state.identities.push({ id: uid(), order: state.identities.length, ...data, clock: touch() });
+      ui.kind = data.type;
+      closeSheet();
+      commit();
+    };
+    if (item) $('#fDelete').onclick = () => {
+      const idx = state.identities.indexOf(item);
+      const links = state.accounts.map(a => ({ acc: a, ids: [...(a.identityIds || [])] }));
+      const t = touch();
+      state.deleted[id] = t;
+      state.identities.splice(idx, 1);
+      state.accounts.forEach(a => { a.identityIds = (a.identityIds || []).filter(x => x !== id); });
+      closeSheet(); commit();
+      toast('已删除身份', () => {
+        state.identities.splice(idx, 0, item);
+        links.forEach(x => { x.acc.identityIds = x.ids; });
+        delete state.deleted[id];
+        touch(item);
+        commit();
+      });
+    };
+  }
+
+  function accountPicker() {
+    let picked = new Set();
+    let query = '';
+    let cat = '全部';
+    openSheet('选择网站或 App', `
+      <div class="field"><input id="pkQ" placeholder="搜索名称或域名" autocomplete="off"></div>
+      <div class="filters" id="pkCats"></div>
+      <div class="picks" id="pkGrid"></div>
+    `, '<button class="btn" id="pkNext" disabled>下一步</button>');
+    function draw() {
+      $('#pkCats').innerHTML = categories.map(c => `<button data-cat="${esc(c)}" class="${cat === c ? 'on' : ''}">${esc(c)}</button>`).join('');
+      const q = query.toLowerCase();
+      const list = PRESETS.filter(p => (cat === '全部' || p[2] === cat) && (!q || p[0].toLowerCase().includes(q) || p[1].includes(q)));
+      $('#pkGrid').innerHTML = list.length ? list.map(p => `<button class="pick ${picked.has(p[0]) ? 'on' : ''}" data-pick="${esc(p[0])}"><span class="pdot" style="background:${p[3]}">${esc(p[0].slice(0, 1))}</span><span>${esc(p[0])}</span></button>`).join('') : '<div class="empty">没有匹配的网站</div>';
+      $('#pkNext').disabled = !picked.size;
+      $('#pkNext').textContent = picked.size ? `下一步（${picked.size}）` : '下一步';
+    }
+    $('#pkQ').oninput = e => { query = e.target.value.trim(); draw(); };
+    $('#pkCats').onclick = e => { const b = e.target.closest('[data-cat]'); if (b) { cat = b.dataset.cat; draw(); } };
+    $('#pkGrid').onclick = e => {
+      const b = e.target.closest('[data-pick]');
+      if (!b) return;
+      const name = b.dataset.pick;
+      picked.has(name) ? picked.delete(name) : picked.add(name);
+      draw();
+    };
+    $('#pkNext').onclick = () => accountDetails([...picked]);
+    draw();
+  }
+
+  function identityPicksHtml(selected) {
+    if (!state.identities.length) return '<p class="hint">还没有身份，先添加一个邮箱或手机号。</p>';
+    return '<div class="reveal-list">' + state.identities.map(i => `<button class="identity-row ${selected.has(i.id) ? 'on' : ''}" data-idp="${i.id}"><span class="node-dot" style="background:${i.type === 'email' ? '#5b5bd6' : i.type === 'phone' ? '#14b8a6' : '#ec4899'}"></span><span class="node-text">${shown(i.value, i.id)}</span></button>`).join('') + '</div>';
+  }
+
+  function accountDetails(names, existing) {
+    const selected = new Set(existing?.identityIds || []);
+    const handles = {};
+    names.forEach(n => { handles[n] = existing?.name === n ? (existing.handle || '') : ''; });
+    const cat = existing?.category || '其他';
+    const notes = existing?.notes || '';
+    openSheet(existing ? '编辑网站账号' : '确认添加', `
+      <div class="section-title">用哪个身份注册 / 登录（可多选）</div>
+      <div id="idPicks">${identityPicksHtml(selected)}</div>
+      <div class="section-title">账号名（选填，用来区分同一网站的多个账号）</div>
+      ${names.map(n => `<div class="field"><label>${esc(n)}</label><input data-handle="${esc(n)}" value="${esc(handles[n])}" spellcheck="false"></div>`).join('')}
+      <div class="field"><label>分类</label><select id="aCat">${categories.slice(1).concat('其他').map(c => `<option ${cat === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></div>
+      <div class="field"><label>备注</label><textarea id="aNotes" placeholder="是否开了两步验证、会员到期日…">${esc(notes)}</textarea></div>
+      ${existing ? '<button class="btn danger" id="aDelete">删除这个网站</button>' : ''}
+    `, `<button class="btn" id="aSave">保存</button>`);
+    $('#idPicks').onclick = e => {
+      const b = e.target.closest('[data-idp]');
+      if (!b) return;
+      const id = b.dataset.idp;
+      selected.has(id) ? selected.delete(id) : selected.add(id);
+      b.classList.toggle('on', selected.has(id));
+    };
+    $('#aSave').onclick = () => {
+      if (existing) {
+        existing.identityIds = [...selected];
+        existing.category = $('#aCat').value;
+        existing.notes = $('#aNotes').value.trim();
+        existing.handle = $$('[data-handle]').find(el => el.dataset.handle === existing.name)?.value.trim() || '';
+        touch(existing);
+      } else {
+        names.forEach(n => {
+          const p = findPreset(n);
+          state.accounts.push({
+            id: uid(), name: n, domain: p?.[1] || '', color: p?.[3] || '',
+            handle: $$('[data-handle]').find(el => el.dataset.handle === n)?.value.trim() || '',
+            identityIds: [...selected], category: $('#aCat').value, notes: $('#aNotes').value.trim(),
+            order: state.accounts.length, clock: touch()
+          });
+        });
+      }
+      closeSheet(); commit();
+      toast(existing ? '已保存' : `已添加 ${names.length} 个网站`);
+    };
+    if (existing) $('#aDelete').onclick = () => {
+      const idx = state.accounts.indexOf(existing);
+      const t = touch();
+      state.deleted[existing.id] = t;
+      state.accounts.splice(idx, 1);
+      closeSheet(); commit();
+      toast('已删除网站', () => {
+        state.accounts.splice(idx, 0, existing);
+        delete state.deleted[existing.id];
+        touch(existing);
+        commit();
+      });
+    };
+  }
+
+  // ---------- backup ----------
+  function download(name, text) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+    a.download = name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+  function exportSheet() {
+    openSheet('导出加密备份', `
+      <p class="hint">导出文件用密码加密，密钥只在这次操作中派生，不会保存在设备上。密码丢失无法找回。</p>
+      <div class="field"><label>备份密码（至少 8 位）</label><input id="expP1" type="password" autocomplete="new-password"></div>
+      <div class="field"><label>再输一次</label><input id="expP2" type="password" autocomplete="new-password"></div>
+    `, '<button class="btn" id="expGo">生成备份文件</button>');
+    $('#expGo').onclick = async () => {
+      const p1 = $('#expP1').value;
+      if (p1.length < 8) return toast('密码至少 8 位');
+      if (p1 !== $('#expP2').value) return toast('两次密码不一致');
+      const text = await BackupCrypto.encrypt(JSON.stringify(state), p1);
+      const d = new Date().toISOString().slice(0, 10);
+      download(`ledger-backup-${d}.json`, text);
+      closeSheet();
+      toast('备份已下载，请妥善保存');
+    };
+  }
+  async function importFile(file) {
+    let text = await file.text();
+    let data;
+    try {
+      const parsed = JSON.parse(text);
+      if (BackupCrypto.isEnvelope(parsed)) {
+        const pass = await askPassword('加密备份 · 输入密码');
+        text = await BackupCrypto.decrypt(parsed, pass);
+      }
+      data = JSON.parse(text);
+    } catch (e) {
+      toast(e.message === 'password' ? '密码错误' : '不是有效的备份文件');
+      return;
+    }
+    if (!data || !Array.isArray(data.identities) || !Array.isArray(data.accounts)) return toast('备份格式不对');
+    state = LedgerSync.merge(state, data);
+    commit();
+    toast(`已导入：${data.identities.length} 个身份，${data.accounts.length} 个网站`);
+  }
+
+  // ---------- sync ----------
+  // Config holds only non-secret metadata (provider, gist id, WebDAV URL/user, salt).
+  // The access token and the derived key live in memory for this session only.
+  const SYNC_CONF = 'ledger.sync';
+  let syncConf = (() => { try { return JSON.parse(localStorage.getItem(SYNC_CONF)); } catch { return null; } })();
+  let syncKey = null;
+  let syncToken = null;
+  let syncBusy = false;
+  const syncStatus = { text: syncConf ? '未解锁' : '未开启', at: 0 };
+
+  function saveSyncConf() {
+    if (syncConf) localStorage.setItem(SYNC_CONF, JSON.stringify(syncConf));
+    else localStorage.removeItem(SYNC_CONF);
+  }
+  function syncLine() {
+    if (!syncConf) return '未开启';
+    if (!syncKey) return '已配置 · 待解锁';
+    return syncStatus.text + (syncStatus.at ? ' · ' + new Date(syncStatus.at).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' }) : '');
+  }
+
+  async function syncUnlock(pass) {
+    if (!syncConf) throw new Error('请先配置同步');
+    const salt = Uint8Array.from(syncConf.salt.match(/../g) || [], b => parseInt(b, 16));
+    syncKey = await LedgerSync.derive(pass, salt);
+    return true;
+  }
+  function syncLock() {
+    syncKey = null;
+    syncToken = null;
+    syncStatus.text = '未解锁';
+  }
+
+  async function syncRun() {
+    if (!syncConf || !syncKey || !syncToken) throw new Error('请先输入令牌和同步密码');
+    if (syncBusy) return;
+    syncBusy = true;
+    syncStatus.text = '同步中';
+    try {
+      const conf = { ...syncConf, token: syncToken };
+      let remoteText, etag = null;
+      if (conf.provider === 'dav') {
+        const r = await LedgerSync.readDav(conf);
+        remoteText = r.text; etag = r.etag;
+      } else {
+        remoteText = await LedgerSync.pull(conf);
+      }
+      const remote = remoteText ? await LedgerSync.open(remoteText, syncKey) : LedgerSync.emptyState();
+      const merged = LedgerSync.merge(state, remote);
+      state = merged;
+      localStorage.setItem(KEY, JSON.stringify(state));
+      render();
+      const changed = JSON.stringify(merged) !== JSON.stringify(remote);
+      if (changed || !remoteText) {
+        const content = await LedgerSync.seal(merged, syncKey, syncConf.salt);
+        await LedgerSync.push(conf, content, etag);
+      }
+      syncStatus.text = '已同步';
+      syncStatus.at = Date.now();
+      toast('同步完成');
+    } finally {
+      syncBusy = false;
+    }
+  }
+
+  function syncSheet() {
+    if (!syncConf) {
+      openSheet('加密同步', `
+        <p class="hint">数据用你的同步密码在本地加密后，存进 GitHub 私密 Gist 或你自己的 WebDAV 服务。令牌和密码只在这次会话的内存里，不会写进浏览器存储。WebDAV 需支持 CORS 并暴露 ETag（Access-Control-Expose-Headers: ETag），否则无法防止并发覆盖。</p>
+        <div class="field"><label>后端</label><select id="syProvider"><option value="gist">GitHub 私密 Gist</option><option value="dav">WebDAV</option></select></div>
+        <div id="syGist">
+          <div class="field"><label>GitHub 个人访问令牌（只勾 gist 权限）</label><input id="syToken" type="password" autocomplete="off"></div>
+        </div>
+        <div id="syDav" hidden>
+          <div class="field"><label>WebDAV 地址（文件完整 URL）</label><input id="syUrl" placeholder="https://dav.example.com/ledger.enc.json"></div>
+          <div class="field"><label>账号</label><input id="syUser" autocomplete="off"></div>
+          <div class="field"><label>应用密码</label><input id="syDavPass" type="password" autocomplete="off"></div>
+        </div>
+        <div class="field"><label>同步密码（用于加密，丢失无法找回）</label><input id="syPass" type="password" autocomplete="new-password"></div>
+      `, '<button class="btn" id="syEnable">开启同步</button>');
+      const swap = () => {
+        const gist = $('#syProvider').value === 'gist';
+        $('#syGist').hidden = !gist;
+        $('#syDav').hidden = gist;
+      };
+      $('#syProvider').onchange = swap;
+      $('#syEnable').onclick = async () => {
+        const pass = $('#syPass').value;
+        if (pass.length < 8) return toast('同步密码至少 8 位');
+        const provider = $('#syProvider').value;
+        const token = provider === 'gist' ? $('#syToken').value.trim() : $('#syDavPass').value;
+        if (!token) return toast('请填写令牌 / 应用密码');
+        const conf = { provider };
+        if (provider === 'gist') conf.gistId = null;
+        else {
+          conf.url = $('#syUrl').value.trim();
+          conf.user = $('#syUser').value.trim();
+          if (!conf.url) return toast('请填写 WebDAV 地址');
+        }
+        const byteSalt = new Uint8Array(16);
+        crypto.getRandomValues(byteSalt);
+        conf.salt = [...byteSalt].map(b => b.toString(16).padStart(2, '0')).join('');
+        syncConf = conf;
+        syncToken = token;
+        try {
+          // 云端已有数据时先采信信封里的 salt 再派生密钥，否则每台设备各用自己的新 salt，
+          // 第二台设备必定解不开（见 README「跨设备」一条）。
+          const probe = await LedgerSync.probe({ ...conf, token });
+          if (provider === 'gist' && probe && probe.id) conf.gistId = probe.id;
+          const remoteText = (provider === 'gist' ? !!conf.gistId : !!(probe && probe.exists))
+            ? await LedgerSync.pull({ ...conf, token }) : null;
+          const peerSalt = remoteText && LedgerSync.saltOf(remoteText);
+          if (peerSalt) conf.salt = peerSalt;
+          await syncUnlock(pass);
+          const sealed = await LedgerSync.seal(state, syncKey, conf.salt);
+          if (remoteText) {
+            state = LedgerSync.merge(state, await LedgerSync.open(remoteText, syncKey));
+            await LedgerSync.push({ ...conf, token }, await LedgerSync.seal(state, syncKey, conf.salt), probe.etag);
+          } else if (provider === 'gist') {
+            // initGist 内部赋的是它自己那份 conf 的 gistId，必须把返回值接回来，
+            // 否则本机没存下 id，下一次同步 pull 直接返回 null、push 打到 /gists/undefined。
+            conf.gistId = await LedgerSync.initGist({ ...conf, token }, sealed);
+          } else {
+            await LedgerSync.push({ ...conf, token }, sealed);
+          }
+          saveSyncConf();
+          localStorage.setItem(KEY, JSON.stringify(state));
+          syncStatus.text = '已同步';
+          syncStatus.at = Date.now();
+          render();
+          closeSheet();
+          toast('同步已开启');
+        } catch (e) {
+          syncConf = null; syncKey = null; syncToken = null;
+          saveSyncConf();
+          toast(/operation|decrypt|password/i.test(e.message || '') ? '同步密码不对，或云端数据不是本工具加密的' : (e.message || '开启失败'));
+        }
+      };
+      return;
+    }
+
+    if (!syncKey) {
+      openSheet('解锁同步', `
+        <p class="hint">同步密钥不保存在设备上。每次打开页面后重新输入一次同步密码即可继续同步。</p>
+        <div class="field"><label>${syncConf.provider === 'gist' ? 'GitHub 令牌' : 'WebDAV 应用密码'}</label><input id="unToken" type="password" autocomplete="off"></div>
+        <div class="field"><label>同步密码</label><input id="unPass" type="password" autocomplete="current-password"></div>
+      `, '<button class="btn" id="unGo">解锁并同步</button>');
+      $('#unGo').onclick = async () => {
+        syncToken = $('#unToken').value.trim();
+        try {
+          await syncUnlock($('#unPass').value);
+          closeSheet();
+          await syncRun();
+        } catch (e) { toast(e.message === 'format' ? '密码错误' : (e.message || '解锁失败')); }
+      };
+      return;
+    }
+
+    openSheet('加密同步', `
+      <p class="hint">当前状态：${esc(syncLine())}</p>
+      <p class="hint">后端：${syncConf.provider === 'gist' ? 'GitHub 私密 Gist' : 'WebDAV'}。令牌和密钥只在内存里，锁屏或关闭页面即消失。云端只有加密后的文件。</p>
+      <div class="group"><button class="btn" id="syNow">立即同步</button></div>
+      <div style="height:8px"></div>
+      <button class="btn secondary" id="syOff">在这台设备上关闭同步配置</button>
+    `);
+    $('#syNow').onclick = async () => { closeSheet(); try { await syncRun(); } catch (e) { toast(e.message || '同步失败'); } };
+    $('#syOff').onclick = () => {
+      syncConf = null; syncLock(); saveSyncConf();
+      closeSheet(); render(); toast('已关闭本机同步配置，云端数据保留');
+    };
+  }
+
+  // ---------- demo ----------
+  function loadDemo() {
+    const ids = [
+      { id: 'demo-e1', type: 'email', value: 'main@example.com', label: '主力邮箱', order: 0, updatedAt: now() },
+      { id: 'demo-p1', type: 'phone', value: '13800138000', label: '常用号码', order: 0, updatedAt: now() },
+      { id: 'demo-s1', type: 'social', value: '微信主号', label: '微信', order: 0, updatedAt: now() }
+    ];
+    const accs = [
+      ['GitHub', ['demo-e1'], 'octocat'], ['微信', ['demo-p1'], ''], ['支付宝', ['demo-p1'], ''],
+      ['淘宝', ['demo-e1', 'demo-p1'], 'taobao_user'], ['Gmail', ['demo-e1'], 'main.example']
+    ].map(([name, identityIds, handle], k) => {
+      const p = findPreset(name);
+      return { id: 'demo-a' + k, name, domain: p?.[1] || '', color: p?.[3] || '', handle, identityIds, category: p?.[2] || '其他', notes: '', order: k, updatedAt: now(), demo: true };
+    });
+    ids.forEach(i => i.demo = true);
+    state.identities = state.identities.filter(i => !i.demo).concat(ids);
+    state.accounts = state.accounts.filter(a => !a.demo).concat(accs);
+    state.identities.concat(state.accounts).forEach(x => { x.clock = touch(); });
+    ui.focus = null;
+    commit();
+    toast('示例数据已载入，可像普通数据一样删除');
+  }
+
+  // ---------- app lock ----------
+  let locked = false;
+  let bgAt = 0;
+  function showLock() {
+    locked = true;
+    syncLock();
+    $('#lockRoot').innerHTML = `
+      <div class="lock-screen">
+        <div class="lock-mark"><svg viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></div>
+        <h2>账号簿已锁定</h2>
+        <p>输入 PIN 解锁</p>
+        <input id="pinInput" type="password" inputmode="numeric" maxlength="8" autocomplete="off">
+        <div class="lock-error" id="pinErr"></div>
+        <button class="btn" id="pinGo">解锁</button>
+      </div>`;
+    const attempt = async () => {
+      const pin = $('#pinInput').value;
+      if (await AppLock.verify(pin)) {
+        locked = false;
+        bgAt = 0;
+        $('#lockRoot').innerHTML = '';
+        render();
+      } else {
+        const left = AppLock.waitLeft();
+        $('#pinErr').textContent = left > 0 ? `PIN 错误，请等待 ${Math.ceil(left / 1000)} 秒` : 'PIN 错误';
+        $('#pinInput').value = '';
+        $('#pinInput').focus();
+      }
+    };
+    $('#pinGo').onclick = attempt;
+    $('#pinInput').onkeydown = e => { if (e.key === 'Enter') attempt(); };
+    setTimeout(() => $('#pinInput')?.focus(), 50);
+  }
+  function appLockSheet() {
+    const conf = AppLock.getConf();
+    if (!conf) {
+      openSheet('设置应用锁', `
+        <p class="hint">PIN 用 PBKDF2 加盐哈希保存，不存明文。锁定时会清空内存里的同步令牌和密钥。</p>
+        <div class="field"><label>PIN（4-8 位数字）</label><input id="lockP1" type="password" inputmode="numeric" maxlength="8"></div>
+        <div class="field"><label>再输一次</label><input id="lockP2" type="password" inputmode="numeric" maxlength="8"></div>
+        <div class="field"><label>离开多久后自动锁定</label><select id="lockDelay"><option value="0">立即</option><option value="60">1 分钟</option><option value="300">5 分钟</option></select></div>
+      `, '<button class="btn" id="lockSet">开启</button>');
+      $('#lockSet').onclick = async () => {
+        const p1 = $('#lockP1').value;
+        if (p1 !== $('#lockP2').value) return toast('两次 PIN 不一致');
+        try { await AppLock.enable(p1, Number($('#lockDelay').value)); closeSheet(); toast('应用锁已开启'); }
+        catch (e) { toast(e.message); }
+      };
+      return;
+    }
+    openSheet('应用锁', `
+      <p class="hint">已开启。离开 ${AppLock.delay() ? AppLock.delay() / 60 + ' 分钟' : '立即'}后自动锁定。</p>
+      <div class="group"><button class="btn secondary" id="lockNow">立即锁定</button></div>
+      <div style="height:8px"></div>
+      <button class="btn danger" id="lockOff">关闭应用锁</button>
+    `);
+    $('#lockNow').onclick = () => { closeSheet(); showLock(); };
+    $('#lockOff').onclick = async () => {
+      openSheet('关闭应用锁', '<p class="hint">需要验证当前 PIN。</p><div class="field"><input id="offPin" type="password" inputmode="numeric"></div>', '<button class="btn danger" id="offGo">关闭</button>');
+      $('#offGo').onclick = async () => {
+        if (!await AppLock.verify($('#offPin').value)) {
+          const left = AppLock.waitLeft();
+          return toast(left > 0 ? `PIN 错误，请等待 ${Math.ceil(left / 1000)} 秒` : 'PIN 错误');
+        }
+        AppLock.disable(); closeSheet(); toast('应用锁已关闭');
+      };
+    };
+  }
+
+  // ---------- events ----------
+  function applyTheme(next) {
+    document.documentElement.dataset.theme = next;
+    localStorage.setItem('ledger.theme', next);
+    $('meta[name="theme-color"]').content = next === 'dark' ? '#111114' : '#f5f5f7';
+  }
+  $('#btnTheme').onclick = e => {
+    const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+    if (!document.startViewTransition) return applyTheme(next);
+    const r = e.currentTarget.getBoundingClientRect();
+    const x = e.clientX || r.left + r.width / 2;
+    const y = e.clientY || r.top + r.height / 2;
+    const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+    const t = document.startViewTransition(() => applyTheme(next));
+    t.ready.then(() => document.documentElement.animate(
+      { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`] },
+      { duration: 420, easing: 'ease-out', pseudoElement: '::view-transition-new(root)' }
+    )).catch(() => {});
+  };
+  $('#btnMask').onclick = () => {
+    masked = !masked;
+    ui.revealed.clear();
+    localStorage.setItem('ledger.mask', masked ? '1' : '0');
+    render();
+  };
+  $('#btnMenu').onclick = e => { e.stopPropagation(); $('#menu').hidden = !$('#menu').hidden; };
+  document.addEventListener('click', () => { $('#menu').hidden = true; });
+  $('#menu').onclick = e => {
+    const b = e.target.closest('[data-action]');
+    if (!b) return;
+    const a = b.dataset.action;
+    if (a === 'sync') syncSheet();
+    if (a === 'lock') appLockSheet();
+    if (a === 'export') exportSheet();
+    if (a === 'import') $('#fileInput').click();
+    if (a === 'demo') loadDemo();
+    if (a === 'about') openSheet('关于账号簿', '<p class="hint">本地优先的账号关系管理工具。数据默认只存在这台设备的浏览器里；导出备份时用你的密码加密，密钥不会保存。清空浏览器数据会一并清掉本地记录，请定期导出备份。</p>');
+    if (a === 'wipe') {
+      openSheet('清空全部数据', '<p class="hint">这会删除这台设备上的所有身份和网站记录，无法撤销。建议先导出备份。</p>', '<button class="btn danger" id="wipeGo">确认清空</button>');
+      $('#wipeGo').onclick = () => { state = empty(); ui.focus = null; closeSheet(); commit(); toast('已清空'); };
+    }
+  };
+  function setTab(name) {
+    ui.tab = name;
+    $$('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === name));
+    $$('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + name));
+    if (name === 'map') requestAnimationFrame(drawLines);
+  }
+  $('.tabs').onclick = e => {
+    const b = e.target.closest('[data-tab]');
+    if (!b) return;
+    setTab(b.dataset.tab);
+  };
+  $('#kindSeg').onclick = e => {
+    const b = e.target.closest('[data-kind]');
+    if (!b) return;
+    ui.kind = b.dataset.kind;
+    ui.active = 0;
+    renderKinds(); renderWallet();
+    $('#wallet').scrollLeft = 0;
+  };
+  $('#siteFilters').onclick = e => {
+    const b = e.target.closest('[data-cat]');
+    if (!b) return;
+    ui.cat = b.dataset.cat;
+    renderSites();
+  };
+  $('#addIdentity').onclick = () => identityForm();
+  $('#fab').onclick = () => ui.tab === 'wallet' ? identityForm() : accountPicker();
+  document.addEventListener('click', e => {
+    const eye = e.target.closest('[data-eye]');
+    if (eye) {
+      const id = eye.dataset.eye;
+      ui.revealed.has(id) ? ui.revealed.delete(id) : ui.revealed.add(id);
+      render();
+      return;
+    }
+    const copy = e.target.closest('[data-copy]');
+    if (copy) {
+      const i = state.identities.find(x => x.id === copy.dataset.copy);
+      if (i) copyText(i.value).then(() => toast('已复制')).catch(() => toast('复制失败'));
+      return;
+    }
+    const editId = e.target.closest('[data-edit-id]');
+    if (editId) return identityForm(editId.dataset.editId);
+    const editAcc = e.target.closest('[data-edit-acc]');
+    if (editAcc) {
+      const a = state.accounts.find(x => x.id === editAcc.dataset.editAcc);
+      if (a) accountDetails([a.name], a);
+      return;
+    }
+    const focus = e.target.closest('[data-focus]');
+    if (focus) {
+      ui.focus = ui.focus === focus.dataset.focus ? null : focus.dataset.focus;
+      renderMap();
+    }
+  });
+  $('#fileInput').onchange = async e => { const f = e.target.files[0]; if (f) await importFile(f); e.target.value = ''; };
+
+  // drag to reorder
+  let drag = null;
+  document.addEventListener('dragstart', e => {
+    const el = e.target.closest('.wcard[data-id], .site-row[data-id]');
+    if (!el) return;
+    drag = { id: el.dataset.id, list: el.classList.contains('wcard') ? 'identities' : 'accounts' };
+    e.dataTransfer.effectAllowed = 'move';
+  });
+  document.addEventListener('dragover', e => {
+    if (drag && e.target.closest('.wcard[data-id], .site-row[data-id]')) e.preventDefault();
+  });
+  document.addEventListener('drop', e => {
+    const el = e.target.closest('.wcard[data-id], .site-row[data-id]');
+    if (!drag || !el || el.dataset.id === drag.id) return;
+    e.preventDefault();
+    const arr = state[drag.list];
+    const from = arr.findIndex(x => x.id === drag.id);
+    const to = arr.findIndex(x => x.id === el.dataset.id);
+    if (from < 0 || to < 0) return;
+    arr.splice(to, 0, arr.splice(from, 1)[0]);
+    arr.forEach((x, k) => { x.order = k; touch(x); });
+    drag = null;
+    commit();
+  });
+
+  // ---------- init ----------
+  const savedTheme = localStorage.getItem('ledger.theme');
+  if (savedTheme === 'dark') {
+    document.documentElement.dataset.theme = 'dark';
+    $('meta[name="theme-color"]').content = '#111114';
+  }
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
+  window.addEventListener('resize', () => { if (ui.tab === 'map') drawLines(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { bgAt = Date.now(); return; }
+    if (!AppLock.configured() || locked || !bgAt) return;
+    const elapsed = Date.now() - bgAt;
+    if (elapsed >= AppLock.delay() * 1000) showLock();
+  });
+  if (AppLock.configured()) showLock();
+  else render();
+
+  // ---------- Android 返回键 ----------
+  // 由浅到深逐层退：锁屏（最小化，不许一按就退出绕过）→ 弹层 → 菜单 → 关系图聚焦 → 回首页 → 退出。
+  // 只在原生平台注册：浏览器里 Plugins.App 是 AppWeb 空实现，挂上去只会得到一堆 unimplemented。
+  const Cap = window.Capacitor;
+  const App = Cap?.isNativePlatform?.() ? Cap.Plugins?.App : null;
+  if (App) {
+    App.addListener('backButton', () => {
+      // 锁屏上不能关掉锁屏（等于绕过），也不能真退出——最小化，看起来像退出，重进还要解锁
+      if ($('#lockRoot').firstChild) return App.minimizeApp();
+      if ($('#sheetRoot').firstChild) return closeSheet();
+      if (!$('#menu').hidden) { $('#menu').hidden = true; return; }
+      if (ui.focus) { ui.focus = null; renderMap(); return; }
+      if (ui.tab !== 'wallet') return setTab('wallet');
+      App.exitApp();
+    });
+  }
+})();

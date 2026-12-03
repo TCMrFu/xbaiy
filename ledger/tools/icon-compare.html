@@ -1,0 +1,147 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>图标对比 v6 / v7</title>
+<style>
+  :root {
+    --bg: #f5f5f7; --panel: #fff; --ink: #1d1d1f; --muted: #6e6e73;
+    --line: #e3e3e8; --bad: #c2410c; --badbg: #fff5ed; --good: #15803d; --goodbg: #f0fdf4;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 36px 40px 44px; background: var(--bg); color: var(--ink);
+    font: 14px/1.6 -apple-system, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    width: 1120px;
+  }
+  h1 { font-size: 21px; margin: 0 0 6px; letter-spacing: -.01em; }
+  .sub { color: var(--muted); margin: 0 0 26px; font-size: 13px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .col { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+  .head { padding: 14px 18px; border-bottom: 1px solid var(--line); display: flex; align-items: baseline; gap: 10px; }
+  .head b { font-size: 15px; }
+  .tag { font-size: 11px; padding: 2px 8px; border-radius: 99px; font-weight: 600; }
+  .tag.bad { color: var(--bad); background: var(--badbg); }
+  .tag.good { color: var(--good); background: var(--goodbg); }
+  .row { display: flex; gap: 18px; padding: 18px; border-bottom: 1px solid var(--line); align-items: flex-start; }
+  .row:last-child { border-bottom: 0; }
+  .stage { flex: none; width: 132px; }
+  .cap { font-size: 11.5px; color: var(--muted); margin-top: 8px; line-height: 1.45; }
+  .cap b { color: var(--ink); font-weight: 600; }
+  .note { font-size: 12.5px; color: var(--muted); }
+  .note b { color: var(--ink); }
+  .mono { font-family: ui-monospace, Consolas, monospace; font-size: 11.5px; }
+  /* 场景容器 */
+  .desk {
+    width: 132px; height: 132px; border-radius: 22px; display: grid; place-items: center;
+    background: linear-gradient(150deg, #dbe3f5, #eae2f4 55%, #f6e6ea);
+  }
+  .desk.android { background: linear-gradient(150deg, #dde8e2, #e6eefa 60%, #efe6f4); }
+  .icon96 { width: 96px; height: 96px; display: block; }
+  .sq { border-radius: 22.37%; }   /* iOS squircle 近似 */
+  .circ { border-radius: 50%; }
+  .raw { background: repeating-conic-gradient(#f4f4f6 0% 25%, #fbfbfc 0% 50%) 0 0/18px 18px; }
+  .missing {
+    width: 96px; height: 96px; border-radius: 22.37%; border: 2px dashed #b9b9c0;
+    display: grid; place-items: center; text-align: center; color: #8e8e93;
+    font-size: 10.5px; line-height: 1.35; padding: 8px; background: rgba(255,255,255,.5);
+  }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; font-size: 11.5px; }
+  td.mono { font-family: ui-monospace, Consolas, monospace; font-size: 11.5px; }
+  .yes { color: var(--good); font-weight: 600; }
+  .no { color: var(--bad); font-weight: 600; }
+  .foot { margin-top: 22px; padding: 14px 18px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; font-size: 12.5px; color: var(--muted); }
+  .foot b { color: var(--ink); }
+</style>
+
+<h1>图标对比 · v6（当前线上） vs v7（本地未覆盖）</h1>
+<p class="sub">两版是同一份 <span class="mono">icon.svg</span> 的几何。差别不在造型，而在「提供了哪些格式、怎么声明」——下面按系统真实蒙版模拟。</p>
+
+<div class="grid">
+  <div class="col">
+    <div class="head"><b>v6</b><span class="tag bad">只有一条 SVG</span></div>
+
+    <div class="row">
+      <div class="stage">
+        <div class="desk raw"><img class="icon96" src="../icon-512.png" alt=""></div>
+        <div class="cap"><b>原样</b><br>圆角已画进图里（rx=16/64），四角透明</div>
+      </div>
+      <div class="note">
+        <span class="mono">manifest</span> 只有一条：<br>
+        <span class="mono">icon.svg · sizes:any · purpose:"any maskable"</span><br><br>
+        一条图标兼两种用途，系统无法判断该不该缩放。
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="stage">
+        <div class="desk"><div class="missing">iOS 不渲染<br>SVG</div></div>
+        <div class="cap"><b>iOS 主屏</b><br>虚线框＝系统占位</div>
+      </div>
+      <div class="note">
+        <span class="mono">apple-touch-icon → icon.svg</span><br><br>
+        iOS 的 <b>apple-touch-icon 只接受 PNG</b>。指向 SVG 的结果是加主屏时<b>拿不到图标</b>，落成空白或页面截图缩略图。
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="stage">
+        <div class="desk android"><img class="icon96 circ" src="../icon-512.png" alt=""></div>
+        <div class="cap"><b>Android 圆形蒙版</b><br>图案边距 23%</div>
+      </div>
+      <div class="note">
+        图案左右到边 15/64 = <b>23%</b>，仍在 40% 安全区内，所以圆形蒙版<b>不会切到卡片</b>；但系统若再按 maskable 放大铺满，贴边会明显变紧。<br><br>真正的问题是<b>没有 PNG</b>：桌面快捷方式、部分启动器、安装横幅取不到位图。
+      </div>
+    </div>
+  </div>
+
+  <div class="col">
+    <div class="head"><b>v7</b><span class="tag good">拆成 any / maskable</span></div>
+
+    <div class="row">
+      <div class="stage">
+        <div class="desk raw"><img class="icon96" src="../icon-512.png" alt=""></div>
+        <div class="cap"><b>any · 192 / 512</b><br>圆角透明，与 v6 造型一致</div>
+      </div>
+      <div class="note">
+        普通图标仍是圆角透明，视觉上<b>和现在一样</b>——造型没动，只补了位图。
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="stage">
+        <div class="desk"><img class="icon96 sq" src="../apple-touch-icon.png" alt=""></div>
+        <div class="cap"><b>iOS 主屏</b><br>180 PNG + squircle</div>
+      </div>
+      <div class="note">
+        <span class="mono">apple-touch-icon.png · 180×180</span><br><br>
+        满幅方形、<b>不预切圆角</b>，squircle 由系统裁——所以四角不会出现「圆角套圆角」的透明缺口。
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="stage">
+        <div class="desk android"><img class="icon96 circ" src="../icon-maskable-512.png" alt=""></div>
+        <div class="cap"><b>Android 圆形蒙版</b><br>图案边距 29%</div>
+      </div>
+      <div class="note">
+        背景铺满整块、图案收到 <b>78%</b>，边距 29%。圆形、squircle、方形三种蒙版都<b>碰不到卡片</b>，也不会露出透明角。
+      </div>
+    </div>
+  </div>
+</div>
+
+<h1 style="font-size:16px;margin:26px 0 10px">清单对照</h1>
+<table>
+  <tr><th style="width:33%">项</th><th style="width:33%">v6</th><th>v7</th></tr>
+  <tr><td>位图（PNG）</td><td class="no">无</td><td class="yes">192 / 512 / 512 maskable / 180 apple</td></tr>
+  <tr><td>manifest 声明</td><td class="mono">1 条，any + maskable 合一</td><td class="mono">3 条，any ×2 + maskable ×1（另留 SVG）</td></tr>
+  <tr><td>iOS 主屏图标</td><td class="no">SVG，不渲染</td><td class="yes">180 PNG，系统裁 squircle</td></tr>
+  <tr><td>Android 自适应图标</td><td class="no">借用同一张，无安全区设计</td><td class="yes">独立 maskable，图案 78%</td></tr>
+  <tr><td>四角</td><td class="mono">透明（自带圆角）</td><td class="mono">any 透明 / maskable、apple 满幅</td></tr>
+  <tr><td>离线可用</td><td class="mono">仅 SVG</td><td class="mono">四张 PNG 均进 SW 预缓存</td></tr>
+</table>
+
+<div class="foot">
+  <b>一句话</b>：造型没改，v7 补的是「格式 + 声明」。左边第三格能看出——<b>Android 圆形蒙版下两版几乎一样</b>，因为 v6 的图案本来就在安全区内；v7 真正修好的是 <b>iOS 主屏拿不到图标</b>，以及没有位图时部分启动器/快捷方式的空缺。
+</div>

@@ -1,0 +1,86 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>安装横幅</title>
+<style>
+  :root { --ink: #fff; --dim: rgba(255,255,255,.8); }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; }
+  body {
+    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    color: var(--ink); overflow: hidden; position: relative;
+    background: linear-gradient(142deg, #4f46e5 0%, #6d5be0 46%, #a05bd6 100%);
+  }
+  body::before, body::after { content: ""; position: absolute; border-radius: 50%; }
+  body::before { width: 640px; height: 640px; right: -200px; top: -240px; background: radial-gradient(circle, rgba(255,255,255,.22), rgba(255,255,255,0) 68%); }
+  body::after  { width: 560px; height: 560px; left: -220px; bottom: -260px; background: radial-gradient(circle, rgba(255,255,255,.15), rgba(255,255,255,0) 70%); }
+
+  .wrap { position: relative; z-index: 1; display: flex; width: 100%; height: 100%; }
+  .copy { display: flex; flex-direction: column; justify-content: center; flex: none; }
+  .eyebrow { font-size: 12px; letter-spacing: .12em; color: var(--dim); display: flex; align-items: center; gap: 8px; margin-bottom: 16px; }
+  .eyebrow i { width: 22px; height: 2px; background: rgba(255,255,255,.55); border-radius: 2px; }
+  h1 { letter-spacing: -.02em; font-weight: 700; line-height: 1.05; }
+  .tag { color: var(--dim); }
+  ul { list-style: none; padding: 0; display: grid; }
+  li { color: var(--dim); display: flex; align-items: center; gap: 9px; }
+  li b { color: #fff; font-weight: 600; }
+  li s { display: grid; place-items: center; width: 17px; height: 17px; border-radius: 50%; background: rgba(255,255,255,.2); flex: none; }
+  li svg { width: 10px; height: 10px; }
+
+  /* 1:1 裁切窗口：图不缩放，靠偏移露出要展示的区域，界面文字保持原始字号 */
+  .shot { position: relative; overflow: hidden; border-radius: 16px; background: #f5f5f7; flex: none;
+          box-shadow: 0 26px 56px -18px rgba(23, 8, 60, .55), 0 0 0 1px rgba(255,255,255,.26); }
+  .shot img { position: absolute; top: 0; left: 0; display: block; max-width: none; transform-origin: 0 0; }
+
+  /* 宽版 1280×720：左文案，右截取应用内容区 */
+  body.wide .wrap { align-items: center; padding: 0 68px; gap: 44px; }
+  body.wide .copy { width: 424px; }
+  body.wide h1 { font-size: 58px; }
+  body.wide .tag { font-size: 17px; line-height: 1.6; margin-top: 14px; }
+  body.wide ul { margin-top: 24px; gap: 10px; }
+  body.wide li { font-size: 14px; }
+  body.wide .shot { width: 676px; }
+
+  /* 窄版 720×1280：上文案，下截取卡包区 */
+  body.narrow .wrap { flex-direction: column; justify-content: center; padding: 0 48px; gap: 30px; }
+  body.narrow h1 { font-size: 54px; }
+  body.narrow .tag { font-size: 18px; line-height: 1.55; margin-top: 12px; }
+  body.narrow ul { margin-top: 22px; gap: 10px; }
+  body.narrow li { font-size: 15px; }
+  body.narrow .shot { width: 624px; }
+</style>
+
+<div class="wrap">
+  <div class="copy">
+    <div class="eyebrow"><i></i>本地存储 · 端到端加密</div>
+    <h1>账号簿</h1>
+    <p class="tag">记清每个邮箱、手机号注册了哪些网站和 App，打码分享也不怕露馅。</p>
+    <ul>
+      <li><s><svg viewBox="0 0 12 12"><path d="M2 6.4 4.7 9 10 3" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></s><b>密钥不落盘</b>，PBKDF2 派生只在内存</li>
+      <li><s><svg viewBox="0 0 12 12"><path d="M2 6.4 4.7 9 10 3" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></s>AES-256-GCM <b>加密备份</b>，可独立解密</li>
+      <li><s><svg viewBox="0 0 12 12"><path d="M2 6.4 4.7 9 10 3" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></s>GitHub Gist / WebDAV <b>同步</b></li>
+      <li><s><svg viewBox="0 0 12 12"><path d="M2 6.4 4.7 9 10 3" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></s>离线可用，<b>关系图</b>看清账号归属</li>
+    </ul>
+  </div>
+  <div class="shot"><img id="shot" src="raw-wide.png" alt=""></div>
+</div>
+
+<script>
+  const p = new URLSearchParams(location.search);
+  const size = p.get('size') || 'wide';
+  document.body.className = size;
+
+  // 按应用内容区的真实包围盒裁切，再等比缩到画框宽度：整块界面进画面，不切边
+  const box = {
+    x: +p.get('x') || 0, y: +p.get('y') || 0,
+    w: +p.get('w') || 1280, h: +p.get('h') || 549,
+  };
+  const img = document.getElementById('shot');
+  const shot = document.querySelector('.shot');
+  img.src = size === 'narrow' ? 'raw-narrow.png' : 'raw-wide.png';
+  const layout = () => {
+    const s = shot.clientWidth / box.w;
+    shot.style.height = Math.round(box.h * s) + 'px';
+    img.style.transform = `translate(${-box.x * s}px, ${-box.y * s}px) scale(${s})`;
+  };
+  img.complete ? layout() : img.addEventListener('load', layout);
+</script>

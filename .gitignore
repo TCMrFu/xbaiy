@@ -1,0 +1,38 @@
+# ---- 依赖与构建缓存（约 2.8G，别进仓库）----
+apk/.gradle/
+apk/node_modules/
+apk/toolchain/
+apk/dist/
+apk/www/
+apk/apk-inspect/
+*.apk
+*.aab
+
+# ---- 签名材料：绝不入库，误推即泄露私钥 ----
+apk/keystore/
+apk/android/keystore.properties
+*.jks
+*.keystore
+
+# ---- Python ----
+__pycache__/
+*.pyc
+
+# ---- 工作区数据（.workbuddy 是项目数据，不是源码）----
+.workbuddy/
+
+# ---- 测试中间产物 ----
+ledger/tools/backup-out/
+ledger/tools/gist-config.json
+ledger/tools/gist-config.err
+apk/b.json
+apk/c.json
+apk/o.json
+apk/back-test*.json
+apk/open-check*.json
+apk/lock-ui.json
+apk/*.err
+
+# ---- 系统 ----
+Thumbs.db
+.DS_Store

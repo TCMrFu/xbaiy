@@ -1,0 +1,5 @@
+appId: wbapp_ESM2bDOocmOuLUfRLFq4rP
+name: 账号簿 Ledger
+localDir: D:\wbd输出存储\2026-12-02-17-31-57\ledger
+appType: web
+entryHtml: index.html

@@ -1,0 +1,14 @@
+{
+  "appId": "com.ledger.accounts",
+  "appName": "账号簿",
+  "webDir": "www",
+  "bundledWebRuntime": false,
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": false,
+    "webContentsDebuggingEnabled": false,
+    "backgroundColor": "#f5f5f7"
+  }
+}
