@@ -83,7 +83,9 @@ const ok = (name, cond, extra) => {
   const back = await S.pull({ ...confA, token });
   const backState = await S.open(back, keyA);
   ok('设备 A 读到 B 写入后的两条身份', backState.identities.length === 2, backState.identities.map(i => i.id));
-  ok('云端存的仍是密文（无明文邮箱/手机）', !back.includes('a@x.com') && !back.includes('138'));
+  // 只查 '138' 会误报：base64/hex 的密文、salt、at 时间戳里凑出三位数字是常事（实测约 5% 概率）。
+  // 用带空格的完整片段，base64 字母表里没有空格，随机不可能出现，真有明文则必然出现。
+  ok('云端存的仍是密文（无明文邮箱/手机）', !back.includes('a@x.com') && !back.includes('+86 138'));
 
   console.log(`\n${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);
