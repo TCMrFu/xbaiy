@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 自适应图标底色：与 icon.svg / make-icons.cjs 的 BRAND_TOP→BRAND_BOT 同一套垂直渐变。
+     用 drawable 而不是 @color，否则 API>=26 的图标是纯色、API<26 的 legacy 图标是渐变，
+     同一台设备在不同桌面环境下会看到两种底色。 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:pathData="M0,0h108v108h-108z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="54"
+                android:startY="0"
+                android:endX="54"
+                android:endY="108">
+                <item android:offset="0" android:color="#FF6E6BF2" />
+                <item android:offset="1" android:color="#FF4A42C8" />
+            </gradient>
+        </aapt:attr>
+    </path>
+</vector>
