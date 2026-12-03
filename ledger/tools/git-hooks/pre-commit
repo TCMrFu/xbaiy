@@ -1,5 +1,5 @@
 #!/bin/sh
-# 提交前跑七套本地测试（无网络、无副作用，约 6-9 秒）。
+# 提交前跑八套本地测试（无网络、无副作用，约 7-10 秒）。
 # gist-config 那套要 GitHub 令牌、要起浏览器、40 秒，不进 hook，需要时手动：
 #   bash ledger/tools/test-all.sh --online
 #
@@ -24,4 +24,4 @@ if [ $? -ne 0 ]; then
   exit 1
 fi
 
-echo "✓ 七套测试通过"
+echo "✓ 八套测试通过"
