@@ -32,6 +32,9 @@ apk/back-test*.json
 apk/open-check*.json
 apk/lock-ui.json
 apk/*.err
+# 真机调试截图（每轮安装/验证产生，不入库）
+apk/live-*.png
+apk/exp-*.png
 
 # ---- 系统 ----
 Thumbs.db
