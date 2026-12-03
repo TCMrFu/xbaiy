@@ -1,7 +1,7 @@
 // Offline shell: cache-first for same-origin assets, network-first for navigation.
 // Bump CACHE whenever a shell asset changes, otherwise clients keep running the old code.
-const CACHE = 'ledger-v21';
-const SHELL = ['./', './index.html', './styles.css', './app.js', './backup-crypto.js', './sync.js', './applock.js', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-256.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png'];
+const CACHE = 'ledger-v23';
+const SHELL = ['./', './index.html', './styles.css', './app.js', './backup-crypto.js', './sync.js', './applock.js', './import-parse.js', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-256.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));

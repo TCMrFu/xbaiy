@@ -24,6 +24,28 @@ python -m http.server 8765 --bind 127.0.0.1   # 在 ledger/ 目录下执行
 
 加密原语在 `backup-crypto.js`（UMD，可被 Node 直接 require），同步协议在 `sync.js`，锁在 `applock.js`。
 
+## 导入表格与记事本文档
+
+菜单里的「导入备份 / 表格 / 文本」和直接把文件拖进窗口都走同一个入口，按扩展名分流：
+
+| 文件 | 处理 |
+|---|---|
+| `.json` | 当备份还原；加密信封先要密码，然后按逻辑时钟合并 |
+| `.csv` / `.tsv` | 解析表格：认表头（网站/账号/邮箱/手机/域名/分类/备注，中英文都认），认不出就按内容猜列（含 `@` 的是邮箱列、11 位数字是手机列、第一列当站名） |
+| `.txt` / `.md` / `.log` | 自然文本：按空行分段，扫站点表（含「B站」「某宝」「油管」这类别名）与裸域名，段落里的邮箱/手机号归给这一段认出的站点；行内自带身份的只关联本行 |
+
+归类优先取站点表（`app.js` 的 `PRESETS`，两边不各维护一份），表里没有的按 `import-parse.js`
+里的关键词表落到 社交/内容/购物/金融/出行/生活/工具/效率/开发/游戏/AI/海外/设计/政务/教育，
+都没命中就是「其他」。表格里有分类列时以单元格为准。
+
+导入先出预览（认出多少身份、多少网站、几条能自动关联、分类分布），确认才落库，
+落库后 toast 上有「撤销」。已存在的身份按 `类型:值` 去重，已存在的站点按域名（无域名用名称）
+合并，只补关联、不重复建条目。文件上限 5MB。
+
+解析逻辑在 `import-parse.js`（UMD，Node 可直接 require），测试是 `tools/test-import.cjs`
+（12 例），端到端是 `tools/import-doc-check.py`（真浏览器投递 CSV 与 txt，断言预览、归类标签、
+关联、关系图连线、撤销）。
+
 ## 同步
 
 - **GitHub 私密 Gist**：Bearer 头鉴权；Gist 不支持 `If-Match`，并发保护有限。
@@ -37,7 +59,7 @@ python -m http.server 8765 --bind 127.0.0.1   # 在 ledger/ 目录下执行
 ## 测试
 
 ```bash
-bash tools/test-all.sh              # 六套本地：crypto / sync / transport / lock / crossdevice / gist-cleanup
+bash tools/test-all.sh              # 七套本地：crypto / sync / transport / lock / crossdevice / gist-cleanup / import
 bash tools/test-all.sh --online     # 再加 gist-config（真调 GitHub API，需 GH_TOKEN 与 SYNC_PASS）
 ```
 
@@ -46,6 +68,7 @@ bash tools/test-all.sh --online     # 再加 gist-config（真调 GitHub API，�
 ```bash
 node --check app.js && node --check sync.js   # 语法
 node tools/test-crypto.cjs                    # 加解密往返、错密码、独立 PBKDF2 交叉验证
+node tools/test-import.cjs                    # 表格/文本解析、归类、关联、去重、异常输入
 node tools/test-sync.cjs                      # 时钟覆盖、平局、墓碑、链接清理
 node tools/test-transport.cjs                 # mock fetch：Gist/WebDAV 鉴权、ETag/412/404
 node tools/test-lock.cjs                      # PIN 失败递增延迟、等待期不可绕过、重启后仍生效
@@ -113,6 +136,7 @@ python tools/make-screenshots.py              # 需调试浏览器（CDP 9222）
 index.html   结构 + CSP
 styles.css   全部视觉（设计 token 在 :root 与 [data-theme=dark]）
 app.js       数据层、CRUD、卡包、关系图、打码、导入导出、同步面板
+import-parse.js 表格/文本解析、归类与关联建议（UMD，Node 可直跑）
 backup-crypto.js / sync.js / applock.js
 sw.js        cache-first shell
 manifest.webmanifest

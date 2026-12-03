@@ -401,7 +401,15 @@
       toast('备份已下载，请妥善保存');
     };
   }
+  // 导入分两路：.json 当备份还原（加密信封先问密码）；表格 / 记事本文档交给 ImportParse
+  // 解析成身份与网站，先出预览，用户确认后才落库，落库后可撤销。
   async function importFile(file) {
+    const isJson = /\.json$/i.test(file.name || '') || file.type === 'application/json';
+    if (isJson) return importBackup(file);
+    return importDocument(file);
+  }
+
+  async function importBackup(file) {
     let text = await file.text();
     let data;
     try {
@@ -420,6 +428,123 @@
     commit();
     toast(`已导入：${data.identities.length} 个身份，${data.accounts.length} 个网站`);
   }
+
+  const MAX_IMPORT = 5 * 1024 * 1024;
+
+  async function importDocument(file) {
+    if (file.size > MAX_IMPORT) return toast('文件超过 5MB，先拆小一点再导');
+    let text;
+    try {
+      text = await file.text();
+    } catch {
+      return toast('这个文件读不出来');
+    }
+    const parsed = ImportParse.build(text, { filename: file.name || '', presets: PRESETS });
+    if (!parsed.stats.accounts) {
+      openSheet('没认出内容', `
+        <p class="hint">${esc(file.name || '这个文件')} 里没有认出任何网站或身份。</p>
+        <p class="hint">表格第一行建议写成表头，比如：<br><code>网站,邮箱,手机,分类</code><br>记事本文档里直接写站点名和邮箱 / 手机号就行，一行一件事更好认。</p>
+      `, '<button class="btn" id="impCancel">知道了</button>');
+      $('#impCancel').onclick = closeSheet;
+      return;
+    }
+    previewImport(parsed, file.name || '');
+  }
+
+  function previewImport(parsed, filename) {
+    const byCat = {};
+    parsed.accounts.forEach(a => { byCat[a.category] = (byCat[a.category] || 0) + 1; });
+    const catLine = Object.entries(byCat).sort((a, b) => b[1] - a[1])
+      .map(([c, n]) => `<span class="tag">${esc(c)} ${n}</span>`).join(' ');
+    const preview = parsed.accounts.slice(0, 12).map(a => {
+      const p = findPreset(a.name);
+      const color = p?.[3] || '#8e8eff';
+      const ids = a.refs.length ? a.refs.map(r => shown(r.value, 'preview-' + r.value)).join(' · ') : '未关联身份';
+      return `<div class="site-row">
+        <div class="site-icon" style="background:${esc(color)}">${esc(a.name.slice(0, 1).toUpperCase())}</div>
+        <div class="site-meta">
+          <div class="site-name">${esc(a.name)}<span class="tag">${esc(a.category)}</span></div>
+          <div class="site-links">${ids}</div>
+        </div>
+      </div>`;
+    }).join('');
+    const more = parsed.accounts.length > 12 ? `<p class="hint">还有 ${parsed.accounts.length - 12} 条没展开。</p>` : '';
+    const warn = parsed.warnings.length ? `<p class="hint">${parsed.warnings.map(esc).join('<br>')}</p>` : '';
+
+    openSheet('导入预览', `
+      <p class="hint">${esc(filename)} · 认出 <b>${parsed.stats.identities}</b> 个身份、<b>${parsed.stats.accounts}</b> 个网站，其中 <b>${parsed.stats.linked}</b> 个能自动关联到身份。</p>
+      <div class="section-title">分类分布</div>
+      <p>${catLine || '<span class="hint">没有分类</span>'}</p>
+      ${warn}
+      <div class="section-title">将要写入</div>
+      ${preview}
+      ${more}
+      <p class="hint">已有的身份和网站不会重复创建，同名的会合并并补上关联。导入后可以撤销。</p>
+    `, '<button class="btn" id="impGo">导入这些记录</button>');
+    $('#impGo').onclick = () => { applyImport(parsed); };
+  }
+
+  function accKeyOf(a) {
+    return a.domain ? 'd:' + String(a.domain).toLowerCase() : 'n:' + String(a.name).toLowerCase();
+  }
+
+  function applyImport(parsed) {
+    const snapshot = JSON.parse(JSON.stringify(state));
+    const idByKey = new Map(state.identities.map(i => [i.type + ':' + i.value, i]));
+    let newIds = 0;
+    let newAccs = 0;
+    let linked = 0;
+
+    for (const rec of parsed.identities) {
+      const key = rec.type + ':' + rec.value;
+      if (idByKey.has(key)) continue;
+      const item = {
+        id: uid(), type: rec.type, value: rec.value, label: rec.label || '', notes: '',
+        order: state.identities.length, clock: touch()
+      };
+      state.identities.push(item);
+      idByKey.set(key, item);
+      newIds++;
+    }
+
+    const accByKey = new Map(state.accounts.map(a => [accKeyOf(a), a]));
+    for (const rec of parsed.accounts) {
+      const key = rec.domain ? 'd:' + rec.domain.toLowerCase() : 'n:' + rec.name.toLowerCase();
+      const ids = rec.refs.map(r => idByKey.get(r.type + ':' + r.value)?.id).filter(Boolean);
+      const existing = accByKey.get(key);
+      if (existing) {
+        const before = (existing.identityIds || []).length;
+        const merged = [...new Set([...(existing.identityIds || []), ...ids])];
+        if (merged.length !== before) {
+          existing.identityIds = merged;
+          touch(existing);
+          linked += merged.length - before;
+        }
+        continue;
+      }
+      const p = findPreset(rec.name);
+      const item = {
+        id: uid(), name: rec.name, domain: rec.domain || p?.[1] || '', color: p?.[3] || '',
+        handle: rec.handle || '', identityIds: ids, category: rec.category || '其他',
+        notes: rec.notes || '', order: state.accounts.length, clock: touch()
+      };
+      state.accounts.push(item);
+      accByKey.set(key, item);
+      newAccs++;
+      linked += ids.length;
+    }
+
+    closeSheet();
+    commit();
+    toast(`已导入 ${newIds} 个身份、${newAccs} 个网站，建立 ${linked} 条关联`, () => {
+      state = snapshot;
+      touch();
+      ui.focus = null;
+      commit();
+      toast('已撤销导入');
+    });
+  }
+
 
   // ---------- sync ----------
   // Config holds only non-secret metadata (provider, gist id, WebDAV URL/user, salt).
@@ -792,9 +917,17 @@
     e.dataTransfer.effectAllowed = 'move';
   });
   document.addEventListener('dragover', e => {
+    if (e.dataTransfer?.types?.includes('Files')) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; return; }
     if (drag && e.target.closest('.wcard[data-id], .site-row[data-id]')) e.preventDefault();
   });
   document.addEventListener('drop', e => {
+    // 从系统拖进来的文件优先，别被下面的排序逻辑吞掉
+    const files = e.dataTransfer?.files;
+    if (files && files.length) {
+      e.preventDefault();
+      importFile(files[0]);
+      return;
+    }
     const el = e.target.closest('.wcard[data-id], .site-row[data-id]');
     if (!drag || !el || el.dataset.id === drag.id) return;
     e.preventDefault();

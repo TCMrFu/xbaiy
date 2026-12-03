@@ -35,7 +35,7 @@
         <button data-action="lock" id="menuLock">应用锁</button>
         <div class="menu-sep"></div>
         <button data-action="export">导出加密备份</button>
-        <button data-action="import">导入备份</button>
+        <button data-action="import">导入备份 / 表格 / 文本</button>
         <div class="menu-sep"></div>
         <button data-action="demo">载入示例数据</button>
         <button data-action="wipe" class="danger">清空全部数据</button>
@@ -77,11 +77,12 @@
   <div id="sheetRoot"></div>
   <div id="lockRoot"></div>
   <div id="toast" class="toast" hidden></div>
-  <input type="file" id="fileInput" accept=".json,application/json" hidden>
+  <input type="file" id="fileInput" accept=".json,.csv,.tsv,.txt,.md,.log,application/json,text/plain,text/csv,text/tab-separated-values" hidden>
 
   <script src="backup-crypto.js"></script>
   <script src="sync.js"></script>
   <script src="applock.js"></script>
+  <script src="import-parse.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
