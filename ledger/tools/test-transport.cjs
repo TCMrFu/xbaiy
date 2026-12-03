@@ -111,7 +111,42 @@ async function main() {
   assert.deepStrictEqual((await S.open(box, key)).identities, [{ id: 'i1' }]);
 }
 
-console.log('transport tests passed: gist auth/private/error/raw, webdav basic/etag/412/404, envelope roundtrip');
+// 6. Gist listing follows Link rel="next" until the file is found; foreign links are ignored.
+{
+  calls = [];
+  mockFetch(url => {
+    if (url === 'https://api.github.com/gists?per_page=100') {
+      return res(200, [{ id: 'other', files: { 'notes.txt': {} } }],
+        { Link: '<https://api.github.com/gists?per_page=100&page=2>; rel="next"' });
+    }
+    if (url === 'https://api.github.com/gists?per_page=100&page=2') {
+      return res(200, [{ id: 'found', files: { [S.FILE]: {} } }]);
+    }
+    throw new Error('unexpected request: ' + url);
+  });
+  assert.deepStrictEqual(await S.probe({ provider: 'gist', token: 'T' }), { id: 'found', files: [S.FILE] });
+  assert.strictEqual(calls.length, 2);
+}
+{
+  calls = [];
+  mockFetch(() => res(200, [{ id: 'other', files: {} }],
+    { Link: '<https://evil.example/gists?page=2>; rel="next"' }));
+  assert.strictEqual(await S.probe({ provider: 'gist', token: 'T' }), null);
+  assert.strictEqual(calls.length, 1);
+}
+
+// 7. A saved gistId still goes straight to that gist, no listing.
+{
+  calls = [];
+  mockFetch(url => {
+    if (url === 'https://api.github.com/gists/saved') return res(200, { files: { [S.FILE]: { content: 'cipher' } } });
+    throw new Error('unexpected request: ' + url);
+  });
+  assert.strictEqual(await S.pull({ provider: 'gist', token: 'T', gistId: 'saved' }), 'cipher');
+  assert.strictEqual(calls.length, 1);
+}
+
+console.log('transport tests passed: gist auth/private/error/raw/pagination, webdav basic/etag/412/404, envelope roundtrip');
 }
 
 main().catch(e => { console.error(e); process.exit(1); });

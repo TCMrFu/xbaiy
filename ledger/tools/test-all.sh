@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# 一条命令跑完八套测试。
-#   默认：七套本地（无网络、无副作用）
+# 一条命令跑完九套测试。
+#   默认：八套本地（无网络、无副作用）
 #   --online：额外跑 gist-config.py（真调 GitHub API，脚本自带备份/还原）
 set -u
 
@@ -91,6 +91,7 @@ run lock         node test-lock.cjs
 run crossdevice  node test-crossdevice.cjs
 run gist-cleanup python test-gist-cleanup.py
 run import       node test-import.cjs
+run sites        node test-sites.cjs
 
 # ---------- 第七套：真实 Gist ----------
 if [ "$ONLINE" = 1 ]; then

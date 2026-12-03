@@ -45,25 +45,25 @@
     return !!value && typeof value === 'object' && !Array.isArray(value) && value.ledgerEncrypted !== undefined;
   }
 
-  async function encrypt(text, pass, iterations) {
+  // Build/encrypt with an already-derived key so callers can keep the key in memory
+  // (the app lock does this) without paying the 310k-round KDF on every save.
+  // The envelope format and KDF parameters stay identical to encrypt()/decrypt().
+  async function encryptWithKey(text, key, saltB64, iterations) {
     const iter = iterations || ITER;
-    const salt = random(16);
     const iv = random(12);
-    const key = await derive(pass, salt, iter);
     const ct = await subtle().subtle.encrypt({ name: 'AES-GCM', iv }, key, enc.encode(text));
     return JSON.stringify({
       ledgerEncrypted: 1,
       app: 'ledger',
       kdf: 'PBKDF2-SHA256',
       iter,
-      salt: b64(salt),
+      salt: saltB64,
       iv: b64(iv),
       ct: b64(ct)
     }, null, 2);
   }
 
-  // Returns the plaintext string. Throws Error('format') for broken files and Error('password') for a bad password.
-  async function decrypt(input, pass) {
+  function parse(input) {
     let o = input;
     if (typeof input === 'string') {
       try { o = JSON.parse(input); } catch { throw new Error('format'); }
@@ -75,9 +75,13 @@
     if (o.ledgerEncrypted !== 1 || o.kdf !== 'PBKDF2-SHA256' ||
         !Number.isInteger(iter) || iter < 1000 || iter > 10000000 ||
         salt.length < 8 || iv.length !== 12 || ct.length <= 16) throw new Error('format');
+    return { o, salt, iv, ct, iter };
+  }
+
+  async function decryptWithKey(input, key) {
+    const { iv, ct } = parse(input);
     let plain;
     try {
-      const key = await derive(pass, salt, iter);
       plain = await subtle().subtle.decrypt({ name: 'AES-GCM', iv }, key, ct);
     } catch {
       throw new Error('password');
@@ -85,5 +89,19 @@
     return dec.decode(plain);
   }
 
-  return { ITER, isEnvelope, derive, encrypt, decrypt };
+  async function encrypt(text, pass, iterations) {
+    const iter = iterations || ITER;
+    const salt = random(16);
+    const key = await derive(pass, salt, iter);
+    return encryptWithKey(text, key, b64(salt), iter);
+  }
+
+  // Returns the plaintext string. Throws Error('format') for broken files and Error('password') for a bad password.
+  async function decrypt(input, pass) {
+    const { salt, iter } = parse(input);
+    const key = await derive(pass, salt, iter);
+    return decryptWithKey(input, key);
+  }
+
+  return { ITER, isEnvelope, derive, encrypt, decrypt, encryptWithKey, decryptWithKey, toB64: b64, fromB64: unb64 };
 });

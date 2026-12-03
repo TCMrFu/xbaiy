@@ -43,5 +43,24 @@ const BackupCrypto = require('../backup-crypto.js');
   );
   assert.strictEqual(Buffer.from(plain).toString('utf8'), sample);
 
-  console.log('backup-crypto: all checks passed');
+  // ---- 本地加密存储：解锁后持有密钥，多次保存复用同一把密钥和 salt ----
+  const storeSalt = crypto.randomBytes(16);
+  const storeSaltB64 = storeSalt.toString('base64');
+  const storeKey = await BackupCrypto.derive('1234', new Uint8Array(storeSalt), 1000);
+  const one = await BackupCrypto.encryptWithKey('{"identities":[{"value":"main@example.com"}]}', storeKey, storeSaltB64, 1000);
+  const two = await BackupCrypto.encryptWithKey('{"identities":[]}', storeKey, storeSaltB64, 1000);
+  assert.strictEqual(JSON.parse(one).salt, storeSaltB64);
+  assert.strictEqual(JSON.parse(two).salt, storeSaltB64);
+  assert.ok(!one.includes('main@example.com'), '密文信封里不能出现明文邮箱');
+  assert.strictEqual(await BackupCrypto.decryptWithKey(one, storeKey), '{"identities":[{"value":"main@example.com"}]}');
+  assert.strictEqual(await BackupCrypto.decryptWithKey(two, storeKey), '{"identities":[]}');
+  const wrongStoreKey = await BackupCrypto.derive('9999', new Uint8Array(storeSalt), 1000);
+  await assert.rejects(() => BackupCrypto.decryptWithKey(two, wrongStoreKey), /password/);
+  assert.strictEqual(BackupCrypto.fromB64(storeSaltB64).length, 16);
+  assert.strictEqual(BackupCrypto.toB64(new Uint8Array([1, 2, 3])), Buffer.from([1, 2, 3]).toString('base64'));
+  // 默认迭代次数仍是 310000，旧备份不受影响。
+  assert.strictEqual(JSON.parse(await BackupCrypto.encryptWithKey('x', storeKey, storeSaltB64)).iter, 310000);
+  assert.strictEqual(BackupCrypto.ITER, 310000);
+
+  console.log('backup-crypto: all checks passed (envelope + in-memory key reuse)');
 })().catch(e => { console.error(e); process.exit(1); });

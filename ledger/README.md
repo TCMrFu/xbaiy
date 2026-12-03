@@ -15,14 +15,50 @@ python -m http.server 8765 --bind 127.0.0.1   # 在 ledger/ 目录下执行
 
 | 项 | 实现 |
 |---|---|
-| 本地存储 | `localStorage['ledger.v1']`，单键存整个 state；主题 `ledger.theme`、打码开关 `ledger.mask` |
+| 本地存储 | `localStorage['ledger.v1']`，单键存整个 state；**开了应用锁后改为 PIN 派生的 AES-256-GCM 信封**（未开锁仍是明文）。主题 `ledger.theme`、打码开关 `ledger.mask`、风格 `ledger.skin` |
 | 备份加密 | PBKDF2-HMAC-SHA256（310000 轮）派生 AES-256-GCM，12 字节随机 IV + 16 字节 tag |
-| 密钥生命周期 | 只在内存派生，**不写 localStorage**；导出/导入会话结束即丢弃 |
-| 应用锁 | PIN 走 PBKDF2（120000 轮）加盐哈希存盘；失败 3 次后从 5s 起翻倍延迟，上限 5 分钟；计数与等待期也在本地，重启应用绕不过 |
+| 密钥生命周期 | 只在内存派生，**不写 localStorage / sessionStorage / URL**；解锁后内存持有，锁屏或切后台立即丢掉；导出/导入会话结束即丢弃 |
+| 应用锁 | PIN 走 PBKDF2（120000 轮）加盐哈希存盘；哈希只用于校验，账本另用 PIN 经 PBKDF2（310000 轮）派生的密钥加密。锁屏或切到后台时丢掉内存里的 state 与密钥、清空 DOM 明文；失败 3 次后从 5s 起翻倍延迟，上限 5 分钟；计数与等待期也在本地，重启应用绕不过 |
 | 备份 / 同步密码 | 下限 8 位（4 位数字在 GPU 上对 310000 轮 PBKDF2 是分钟级，备份文件一旦外流等于没加密） |
 | 同步凭据 | GitHub token / WebDAV 账号密码只在内存，请求走 header（Bearer / Basic），**不进 URL** |
 
 加密原语在 `backup-crypto.js`（UMD，可被 Node 直接 require），同步协议在 `sync.js`，锁在 `applock.js`。
+
+## 外观风格
+
+菜单 →「风格」可在四套皮肤间切换，立即生效，刷新后保留（`ledger.skin`）：
+
+| 皮肤 | 气泡 | 默认深浅 |
+|---|---|---|
+| 默认 | 1.0 的浅底紫 `#5b5bd6` / 深色 `#111114` | 浅 |
+| 夜光 | 深色玻璃 + 霓虹粉 / 青 | 深 |
+| 软糖 | 暖白大圆角 + 糖果粉 | 浅 |
+| 酸柠 | 硬边工具感 + 酸柠绿 | 浅 |
+
+每套皮肤都自带浅色与深色，右上角的深浅色按钮继续控制当前皮肤。字体在 `fonts/`（Smiley Sans、Syne、Nunito、Instrument Sans），只在对应皮肤下加载；新增字体或皮肤要同时更新 `sw.js` 的 `SHELL` 和 `apk/build-www.py` 的 `KEEP`。
+
+## 站点目录
+
+`sites.js` 是 492 个主流站点与 AI 服务（15 个分类），纯数据、UMD，Node 可直接 require。
+它同时干三件事：选择器的一键列表、筛选页签的分类次序、导入时的归类与配色来源。
+
+| 分类 | 条数 | | 分类 | 条数 |
+|---|---|---|---|---|
+| 社交 | 31 | | 工具 | 24 |
+| 内容 | 52 | | 开发 | 49 |
+| AI | 60 | | 设计 | 19 |
+| 购物 | 29 | | 游戏 | 31 |
+| 金融 | 48 | | 教育 | 19 |
+| 生活 | 38 | | 政务 | 8 |
+| 出行 | 34 | | 海外 | 11 |
+| 效率 | 39 | | | |
+
+字段是 `[名称, 域名, 分类, 品牌色]`。**名称是主键**：导入按名称匹配站点，历史数据靠它找回域名和配色，
+所以加条目时不能改已有名称。`test-sites.cjs` 会在加载和测试时查重名、重域名、未知分类、非法配色，
+`import-parse.js` 的 `categorize()` 也优先查这张表，查不到才落到关键词表。
+
+分类次序就是页签次序，AI 排第三——这是最常被问的一类。加新分类要同时改
+`CATEGORIES` 和 `import-parse.js` 的 `RULES`，否则导入时会出现筛不到的分类。
 
 ## 按身份看
 
@@ -45,7 +81,7 @@ python -m http.server 8765 --bind 127.0.0.1   # 在 ledger/ 目录下执行
 | `.csv` / `.tsv` | 解析表格：认表头（网站/账号/邮箱/手机/域名/分类/备注，中英文都认），认不出就按内容猜列（含 `@` 的是邮箱列、11 位数字是手机列、第一列当站名） |
 | `.txt` / `.md` / `.log` | 自然文本：按空行分段，扫站点表（含「B站」「某宝」「油管」这类别名）与裸域名，段落里的邮箱/手机号归给这一段认出的站点；行内自带身份的只关联本行 |
 
-归类优先取站点表（`app.js` 的 `PRESETS`，两边不各维护一份），表里没有的按 `import-parse.js`
+归类优先取站点表（`sites.js` 的 `PRESETS`，两边不各维护一份），表里没有的按 `import-parse.js`
 里的关键词表落到 社交/内容/购物/金融/出行/生活/工具/效率/开发/游戏/AI/海外/设计/政务/教育，
 都没命中就是「其他」。表格里有分类列时以单元格为准。
 
@@ -70,7 +106,7 @@ python -m http.server 8765 --bind 127.0.0.1   # 在 ledger/ 目录下执行
 ## 测试
 
 ```bash
-bash tools/test-all.sh              # 七套本地：crypto / sync / transport / lock / crossdevice / gist-cleanup / import
+bash tools/test-all.sh              # 八套本地：crypto / sync / transport / lock / crossdevice / gist-cleanup / import / sites
 bash tools/test-all.sh --online     # 再加 gist-config（真调 GitHub API，需 GH_TOKEN 与 SYNC_PASS）
 ```
 
@@ -80,6 +116,7 @@ bash tools/test-all.sh --online     # 再加 gist-config（真调 GitHub API，�
 node --check app.js && node --check sync.js   # 语法
 node tools/test-crypto.cjs                    # 加解密往返、错密码、独立 PBKDF2 交叉验证
 node tools/test-import.cjs                    # 表格/文本解析、归类、关联、去重、异常输入
+node tools/test-sites.cjs                      # 站点目录体检：格式、重名、重域名、分类一致性
 node tools/test-sync.cjs                      # 时钟覆盖、平局、墓碑、链接清理
 node tools/test-transport.cjs                 # mock fetch：Gist/WebDAV 鉴权、ETag/412/404
 node tools/test-lock.cjs                      # PIN 失败递增延迟、等待期不可绕过、重启后仍生效
@@ -103,8 +140,9 @@ git config core.hooksPath ledger/tools/git-hooks
 断网实测（需先起上面的 http.server，再启动调试浏览器）：
 
 ```bash
-python tools/offline-check.py                 # 断言 SW 已接管、15 个 shell 资源已缓存、离线可完整渲染
+python tools/offline-check.py                 # 断言 SW 已接管、25 个 shell 资源（含字体）已缓存、离线可完整渲染
 python tools/group-view-check.py              # 真浏览器：按身份分组、未关联桶、折叠状态在重渲染后保持
+python tools/sites-ui-check.py                # 真浏览器：选择器渲染 492 条、分类切换、中英域名搜索、选中落地
 ```
 
 ## 图标
@@ -138,7 +176,7 @@ python tools/make-screenshots.py              # 需调试浏览器（CDP 9222）
 
 1. `index.html` 有 CSP meta：`script-src 'self'`。新增脚本必须走外链，内联事件一律不可用。
 2. `style-src` 含 `'unsafe-inline'`，因为关系图连线要在 JS 里拼 `stroke` 等样式。
-3. **改任何 shell 资源都要 bump `sw.js` 的 `CACHE`**（当前 `ledger-v17`），否则已有客户端会一直跑旧代码。
+3. **改任何 shell 资源都要 bump `sw.js` 的 `CACHE`**（当前 `ledger-v30`），否则已有客户端会一直跑旧代码。
 4. 关系图的连线样式写在 `app.js` 模板字符串里，不在 CSS 里；身份配色是 `styles.css` 的 `--id-1..8`，深浅两套都要配。
 5. 令牌、派生密钥不得写入 localStorage / sessionStorage / URL。
 
@@ -146,7 +184,9 @@ python tools/make-screenshots.py              # 需调试浏览器（CDP 9222）
 
 ```
 index.html   结构 + CSP
-styles.css   全部视觉（设计 token 在 :root 与 [data-theme=dark]）
+styles.css   全部视觉（1.0 token 在 :root 与 [data-theme=dark]；夜光/软糖/酸柠在文件末尾按 data-skin 分块）
+fonts/       皮肤字体（woff2），只在对应皮肤下加载
+sites.js     站点目录：492 个主流站点与 AI 服务，纯数据（UMD，Node 可直跑）
 app.js       数据层、CRUD、卡包、按身份分组、关系图、打码、导入导出、同步面板
 import-parse.js 表格/文本解析、归类与关联建议（UMD，Node 可直跑）
 backup-crypto.js / sync.js / applock.js

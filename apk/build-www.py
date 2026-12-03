@@ -17,9 +17,10 @@ DST = os.path.join(ROOT, "www")
 # APK 里只要运行期资源；截图、工具脚本、说明页、README 都不进包
 KEEP = [
     "index.html", "styles.css", "app.js", "backup-crypto.js", "sync.js", "applock.js",
-    "import-parse.js",
+    "sites.js", "import-parse.js",
     "manifest.webmanifest", "icon.svg",
     "icon-192.png", "icon-256.png", "icon-512.png", "icon-maskable-512.png", "apple-touch-icon.png",
+    "fonts",
 ]
 
 # 1) WebView 里不需要也不该有 Service Worker。Capacitor 用 https://localhost 提供本地资源，
@@ -68,7 +69,10 @@ def main():
         if not os.path.exists(s):
             print(f"缺少资源 {name}")
             return 1
-        shutil.copy2(s, os.path.join(DST, name))
+        if os.path.isdir(s):
+            shutil.copytree(s, os.path.join(DST, name))
+        else:
+            shutil.copy2(s, os.path.join(DST, name))
 
     for rel, dst_name in CAP_BUNDLES:
         s = os.path.join(ROOT, rel)
@@ -108,8 +112,15 @@ def main():
         f.write(text)
     print(f"patched {MANIFEST}（移除 screenshots）")
 
-    total = sum(os.path.getsize(os.path.join(DST, n)) for n in KEEP + [b for _, b in CAP_BUNDLES])
-    print(f"www/ 就绪：{len(KEEP) + len(CAP_BUNDLES)} 个文件，{total/1024:.0f} KB")
+    total = 0
+    for n in KEEP + [b for _, b in CAP_BUNDLES]:
+        p = os.path.join(DST, n)
+        if os.path.isdir(p):
+            total += sum(os.path.getsize(os.path.join(root, f))
+                         for root, _, files in os.walk(p) for f in files)
+        else:
+            total += os.path.getsize(p)
+    print(f"www/ 就绪：{len(KEEP) + len(CAP_BUNDLES)} 项，{total/1024:.0f} KB")
     return 0
 
 

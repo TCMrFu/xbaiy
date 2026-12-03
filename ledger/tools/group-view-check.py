@@ -41,6 +41,10 @@ def main():
 	c.send("Storage.clearDataForOrigin", {"origin": BASE, "storageTypes": "service_workers,cache_storage"})
 	c.navigate(BASE + "/index.html", timeout=30)
 	time.sleep(1.2)
+	# 上一套测试可能在同一个 origin 里留下打码开关或应用锁，先复位再断言明文
+	c.evaluate("localStorage.removeItem('ledger.mask');localStorage.removeItem('ledger.lock');localStorage.removeItem('ledger.lock.fail')")
+	c.navigate(BASE + "/index.html", timeout=30)
+	time.sleep(1.2)
 
 	def q(js, wait=0.45):
 		c.evaluate(js)

@@ -15,65 +15,76 @@
     { id: 'social', name: '社交账号' }
   ];
   const kindName = id => (KINDS.find(k => k.id === id) || KINDS[0]).name;
-  const PRESETS = [
-    ['微信', 'weixin.qq.com', '社交', '#07c160'], ['QQ', 'qq.com', '社交', '#12b7f5'],
-    ['支付宝', 'alipay.com', '金融', '#1677ff'], ['微博', 'weibo.com', '社交', '#e6162d'],
-    ['抖音', 'douyin.com', '内容', '#161823'], ['快手', 'kuaishou.com', '内容', '#ff4906'],
-    ['小红书', 'xiaohongshu.com', '内容', '#ff2442'], ['哔哩哔哩', 'bilibili.com', '内容', '#fb7299'],
-    ['知乎', 'zhihu.com', '内容', '#0066ff'], ['豆瓣', 'douban.com', '内容', '#2e963f'],
-    ['网易云音乐', 'music.163.com', '内容', '#e60026'], ['QQ音乐', 'y.qq.com', '内容', '#31c27c'],
-    ['爱奇艺', 'iqiyi.com', '内容', '#00be06'], ['腾讯视频', 'v.qq.com', '内容', '#ff6600'],
-    ['优酷', 'youku.com', '内容', '#28a5f4'], ['芒果TV', 'mgtv.com', '内容', '#ff6600'],
-    ['淘宝', 'taobao.com', '购物', '#ff5000'], ['天猫', 'tmall.com', '购物', '#e60012'],
-    ['京东', 'jd.com', '购物', '#e1251b'], ['拼多多', 'pinduoduo.com', '购物', '#e02e24'],
-    ['闲鱼', 'goofish.com', '购物', '#ff6a00'], ['美团', 'meituan.com', '生活', '#ffd100'],
-    ['饿了么', 'ele.me', '生活', '#0085ff'], ['大众点评', 'dianping.com', '生活', '#ff6633'],
-    ['携程', 'ctrip.com', '出行', '#2577e3'], ['去哪儿', 'qunar.com', '出行', '#00a0e9'],
-    ['12306', '12306.cn', '出行', '#3b7cff'], ['滴滴出行', 'didiglobal.com', '出行', '#ff7f41'],
-    ['高德地图', 'amap.com', '出行', '#1a73e8'], ['百度地图', 'map.baidu.com', '出行', '#3385ff'],
-    ['百度网盘', 'pan.baidu.com', '工具', '#0066ff'], ['阿里云盘', 'alipan.com', '工具', '#1a73e8'],
-    ['GitHub', 'github.com', '开发', '#24292f'], ['Gitee', 'gitee.com', '开发', '#c71d23'],
-    ['GitLab', 'gitlab.com', '开发', '#fc6d26'], ['Stack Overflow', 'stackoverflow.com', '开发', '#f48024'],
-    ['掘金', 'juejin.cn', '开发', '#1e80ff'], ['CSDN', 'csdn.net', '开发', '#fc5531'],
-    ['Notion', 'notion.so', '效率', '#111111'], ['飞书', 'feishu.cn', '效率', '#3370ff'],
-    ['钉钉', 'dingtalk.com', '效率', '#3296fa'], ['企业微信', 'work.weixin.qq.com', '效率', '#2dc100'],
-    ['腾讯会议', 'meeting.tencent.com', '效率', '#2e7dff'], ['Zoom', 'zoom.us', '效率', '#2d8cff'],
-    ['Slack', 'slack.com', '效率', '#4a154b'], ['Google', 'google.com', '海外', '#4285f4'],
-    ['Gmail', 'mail.google.com', '海外', '#ea4335'], ['Outlook', 'outlook.com', '海外', '#0078d4'],
-    ['Apple', 'apple.com', '海外', '#555555'], ['Microsoft', 'microsoft.com', '海外', '#0078d4'],
-    ['Amazon', 'amazon.com', '海外', '#ff9900'], ['Netflix', 'netflix.com', '海外', '#e50914'],
-    ['Spotify', 'spotify.com', '海外', '#1db954'], ['Steam', 'steampowered.com', '游戏', '#1b2838'],
-    ['Epic Games', 'epicgames.com', '游戏', '#313131'], ['PlayStation', 'playstation.com', '游戏', '#0070d1'],
-    ['Xbox', 'xbox.com', '游戏', '#107c10'], ['ChatGPT', 'chatgpt.com', 'AI', '#10a37f'],
-    ['Claude', 'claude.ai', 'AI', '#d97757'], ['Gemini', 'gemini.google.com', 'AI', '#4285f4'],
-    ['DeepSeek', 'deepseek.com', 'AI', '#4d6bfe'], ['Kimi', 'kimi.com', 'AI', '#6c5ce7'],
-    ['通义千问', 'tongyi.aliyun.com', 'AI', '#615ced'], ['豆包', 'doubao.com', 'AI', '#4d6bfe'],
-    ['Midjourney', 'midjourney.com', 'AI', '#333333'], ['Figma', 'figma.com', '设计', '#f24e1e'],
-    ['Canva', 'canva.com', '设计', '#00c4cc'], ['Dropbox', 'dropbox.com', '工具', '#0061ff'],
-    ['Cloudflare', 'cloudflare.com', '开发', '#f6821f'], ['Vercel', 'vercel.com', '开发', '#000000'],
-    ['npm', 'npmjs.com', '开发', '#cb3837'], ['Docker', 'docker.com', '开发', '#2496ed'],
-    ['PayPal', 'paypal.com', '金融', '#003087'], ['招商银行', 'cmbchina.com', '金融', '#c7000b'],
-    ['工商银行', 'icbc.com.cn', '金融', '#c8102e'], ['建设银行', 'ccb.com', '金融', '#005bac'],
-    ['中国银行', 'boc.cn', '金融', '#c7000b']
-  ];
+  // 站点表在 sites.js：492 个主流站点与 AI 服务，纯数据、可单独维护。
+  // 它挂在 window.SiteCatalog 上，index.html 要在 app.js 之前引入；缺了整个应用就跑不起来，
+  // 所以这里直接抛错，而不是退化成空表让选择器悄悄变空。
+  if (!window.SiteCatalog || !Array.isArray(window.SiteCatalog.PRESETS)) throw new Error('sites.js 没加载');
+  const PRESETS = window.SiteCatalog.PRESETS;
   const findPreset = name => PRESETS.find(p => p[0] === name);
-  const categories = ['全部', ...[...new Set(PRESETS.map(p => p[2]))]];
+  const categories = ['全部', ...window.SiteCatalog.CATEGORIES];
 
   // ---------- state ----------
   const KEY = 'ledger.v1';
   const empty = () => ({ v: 1, identities: [], accounts: [], deleted: {}, clock: 0 });
+  const normalize = s => { s.deleted = s.deleted || {}; s.clock = s.clock || 0; return s; };
+  const isValidState = s => !!s && Array.isArray(s.identities) && Array.isArray(s.accounts);
+
+  // 有应用锁时，ledger.v1 存 BackupCrypto 信封（PIN 派生密钥），密钥和盐只留在
+  // 解锁后的内存里；锁屏 / 切后台时丢掉。没开锁则保持原来的明文行为。
+  let storeKey = null;
+  let storeSalt = null;
+  let storeIter = BackupCrypto.ITER;
+  let writeSeq = 0;
+
   function load() {
+    if (AppLock.configured()) return empty(); // 锁着不把任何明文读进内存
     try {
       const s = JSON.parse(localStorage.getItem(KEY));
-      if (s && Array.isArray(s.identities) && Array.isArray(s.accounts)) {
-        s.deleted = s.deleted || {};
-        s.clock = s.clock || 0;
-        return s;
-      }
+      if (isValidState(s)) return normalize(s);
     } catch { /* corrupt store starts fresh */ }
     return empty();
   }
   let state = load();
+
+  function newSaltB64() {
+    const b = new Uint8Array(16);
+    crypto.getRandomValues(b);
+    return BackupCrypto.toB64(b);
+  }
+  async function deriveStoreKey(pin, saltB64, iter) {
+    return BackupCrypto.derive(pin, BackupCrypto.fromB64(saltB64), iter);
+  }
+  async function persistNow() {
+    const seq = ++writeSeq;
+    const text = JSON.stringify(state);
+    if (!AppLock.configured()) { localStorage.setItem(KEY, text); return; }
+    if (!storeKey || !storeSalt) return; // 锁着时绝不写明文
+    const key = storeKey, salt = storeSalt, iter = storeIter;
+    const env = await BackupCrypto.encryptWithKey(text, key, salt, iter);
+    if (seq !== writeSeq) return; // 只落最新一次，避免旧写入覆盖新写入
+    localStorage.setItem(KEY, env);
+  }
+  // 解锁：信封用 PIN 派生密钥解开；旧版明文在解锁成功后立刻加密写回，不丢数据。
+  async function unlockStore(pin) {
+    let parsed = null;
+    try { parsed = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch { parsed = null; }
+    if (parsed && BackupCrypto.isEnvelope(parsed)) {
+      const salt = String(parsed.salt || '');
+      const iter = Number.isInteger(parsed.iter) ? parsed.iter : BackupCrypto.ITER;
+      const key = await deriveStoreKey(pin, salt, iter);
+      const data = JSON.parse(await BackupCrypto.decryptWithKey(parsed, key));
+      if (!isValidState(data)) throw new Error('format');
+      storeKey = key; storeSalt = salt; storeIter = iter;
+      state = normalize(data);
+      return;
+    }
+    state = isValidState(parsed) ? normalize(parsed) : empty();
+    storeSalt = newSaltB64();
+    storeIter = BackupCrypto.ITER;
+    storeKey = await deriveStoreKey(pin, storeSalt, storeIter);
+    await persistNow();
+  }
+
   // Logical clock: every local mutation gets a monotonic counter. Sync merges by this,
   // never by the device's wall clock (see remediation item P1-4).
   function touch(item) {
@@ -82,8 +93,10 @@
     return state.clock;
   }
   function commit() {
-    localStorage.setItem(KEY, JSON.stringify(state));
+    const p = persistNow();
+    p.catch(() => toast('保存失败：浏览器存储不可用'));
     render();
+    return p;
   }
   let masked = localStorage.getItem('ledger.mask') !== '0';
   const ui = { tab: 'wallet', kind: 'email', cat: '全部', focus: null, active: 0, revealed: new Set(), closed: new Set() };
@@ -127,11 +140,21 @@
     $('#sheetCancel').onclick = closeSheet;
     if ($('#sheetClose')) $('#sheetClose').onclick = closeSheet;
   }
-  function closeSheet() { $('#sheetRoot').innerHTML = ''; }
+  // 任何关闭（取消、点遮罩、上锁、换弹层）都要结束 askPassword 的 Promise，
+  // 否则导入流程会挂着，还可能把文件内容留在闭包里。
+  let pendingAsk = null;
+  function closeSheet() {
+    if (pendingAsk) { const f = pendingAsk; pendingAsk = null; f(null); }
+    $('#sheetRoot').innerHTML = '';
+  }
   function askPassword(title) {
     return new Promise(resolve => {
+      let done = false;
+      const finish = v => { if (done) return; done = true; if (pendingAsk === finish) pendingAsk = null; resolve(v); };
       openSheet(title, '<div class="field"><label>备份密码</label><input id="askP" type="password" autocomplete="current-password"></div>', '<button class="btn" id="askOk">解锁</button>');
-      $('#askOk').onclick = () => { const v = $('#askP').value; closeSheet(); resolve(v); };
+      pendingAsk = finish;
+      $('#askOk').onclick = () => { const v = $('#askP').value; finish(v); closeSheet(); };
+      $('#sheetCancel').onclick = () => { finish(null); closeSheet(); };
       $('#askP').onkeydown = e => { if (e.key === 'Enter') $('#askOk').click(); };
       setTimeout(() => $('#askP')?.focus(), 50);
     });
@@ -179,7 +202,7 @@
     $('#siteFilters').innerHTML = categories.map(c => `<button data-cat="${esc(c)}" class="${ui.cat === c ? 'on' : ''}">${esc(c)}</button>`).join('');
     $('#siteList').innerHTML = list.length ? list.map(a => {
       const p = findPreset(a.name);
-      const color = a.color || p?.[3] || '#8e8eff';
+      const color = a.color || p?.[3] || 'var(--site-fallback)';
       const links = (a.identityIds || []).map(id => state.identities.find(i => i.id === id)?.value).filter(Boolean);
       return `<div class="site-row" data-id="${a.id}" draggable="true">
         <div class="site-icon" style="background:${esc(color)}">${esc(a.name.slice(0, 1).toUpperCase())}</div>
@@ -212,7 +235,7 @@
 
     const siteRow = a => {
       const p = findPreset(a.name);
-      const color = a.color || p?.[3] || '#8e8eff';
+      const color = a.color || p?.[3] || 'var(--site-fallback)';
       return `<div class="site-row" data-id="${a.id}">
         <div class="site-icon" style="background:${esc(color)}">${esc(a.name.slice(0, 1).toUpperCase())}</div>
         <div class="site-meta">
@@ -275,7 +298,7 @@
     $('#map').innerHTML = `
       <svg id="mapLines" aria-hidden="true"></svg>
       <div class="map-col"><h3>身份</h3>${left.map(i => `<button class="map-node ${ui.focus === 'i:' + i.id ? 'focus' : ''} ${related(i.id) ? '' : 'dim'}" data-focus="i:${i.id}" data-id="${i.id}"><span class="node-dot" style="background:${colorOf(i.id)}"></span><span class="node-text">${nameOf(i)}</span></button>`).join('')}</div>
-      <div class="map-col"><h3>网站与 App</h3>${right.map(a => `<button class="map-node ${ui.focus === 'a:' + a.id ? 'focus' : ''} ${related(a.id) ? '' : 'dim'}" data-focus="a:${a.id}" data-id="${a.id}"><span class="node-dot" style="background:${findPreset(a.name)?.[3] || '#8e8eff'}"></span><span class="node-text">${esc(a.name)}</span></button>`).join('')}</div>`;
+      <div class="map-col"><h3>网站与 App</h3>${right.map(a => `<button class="map-node ${ui.focus === 'a:' + a.id ? 'focus' : ''} ${related(a.id) ? '' : 'dim'}" data-focus="a:${a.id}" data-id="${a.id}"><span class="node-dot" style="background:${findPreset(a.name)?.[3] || 'var(--site-fallback)'}"></span><span class="node-text">${esc(a.name)}</span></button>`).join('')}</div>`;
     requestAnimationFrame(drawLines);
   }
   function drawLines() {
@@ -371,14 +394,14 @@
 
   function identityPicksHtml(selected) {
     if (!state.identities.length) return '<p class="hint">还没有身份，先添加一个邮箱或手机号。</p>';
-    return '<div class="reveal-list">' + state.identities.map(i => `<button class="identity-row ${selected.has(i.id) ? 'on' : ''}" data-idp="${i.id}"><span class="node-dot" style="background:${i.type === 'email' ? '#5b5bd6' : i.type === 'phone' ? '#14b8a6' : '#ec4899'}"></span><span class="node-text">${shown(i.value, i.id)}</span></button>`).join('') + '</div>';
+    return '<div class="reveal-list">' + state.identities.map(i => `<button class="identity-row ${selected.has(i.id) ? 'on' : ''}" data-idp="${i.id}"><span class="node-dot" style="background:var(--kind-${i.type}, var(--kind-social))"></span><span class="node-text">${shown(i.value, i.id)}</span></button>`).join('') + '</div>';
   }
 
   function accountDetails(names, existing) {
     const selected = new Set(existing?.identityIds || []);
     const handles = {};
     names.forEach(n => { handles[n] = existing?.name === n ? (existing.handle || '') : ''; });
-    const cat = existing?.category || '其他';
+    const cat = existing?.category || findPreset(names[0])?.[2] || '其他';
     const notes = existing?.notes || '';
     openSheet(existing ? '编辑网站账号' : '确认添加', `
       <div class="section-title">用哪个身份注册 / 登录（可多选）</div>
@@ -467,18 +490,22 @@
 
   async function importBackup(file) {
     let text = await file.text();
+    if (locked) return; // 读文件期间上锁了，别再往下走
     let data;
     try {
       const parsed = JSON.parse(text);
       if (BackupCrypto.isEnvelope(parsed)) {
         const pass = await askPassword('加密备份 · 输入密码');
+        if (pass == null) return toast('已取消导入');
         text = await BackupCrypto.decrypt(parsed, pass);
+        if (locked) return;
       }
       data = JSON.parse(text);
     } catch (e) {
       toast(e.message === 'password' ? '密码错误' : '不是有效的备份文件');
       return;
     }
+    if (locked) return;
     if (!data || !Array.isArray(data.identities) || !Array.isArray(data.accounts)) return toast('备份格式不对');
     state = LedgerSync.merge(state, data);
     commit();
@@ -495,6 +522,7 @@
     } catch {
       return toast('这个文件读不出来');
     }
+    if (locked) return; // 读文件期间上锁了，别再解析或弹预览
     const parsed = ImportParse.build(text, { filename: file.name || '', presets: PRESETS });
     if (!parsed.stats.accounts) {
       openSheet('没认出内容', `
@@ -514,7 +542,7 @@
       .map(([c, n]) => `<span class="tag">${esc(c)} ${n}</span>`).join(' ');
     const preview = parsed.accounts.slice(0, 12).map(a => {
       const p = findPreset(a.name);
-      const color = p?.[3] || '#8e8eff';
+      const color = p?.[3] || 'var(--site-fallback)';
       const ids = a.refs.length ? a.refs.map(r => shown(r.value, 'preview-' + r.value)).join(' · ') : '未关联身份';
       return `<div class="site-row">
         <div class="site-icon" style="background:${esc(color)}">${esc(a.name.slice(0, 1).toUpperCase())}</div>
@@ -625,7 +653,9 @@
   async function syncUnlock(pass) {
     if (!syncConf) throw new Error('请先配置同步');
     const salt = Uint8Array.from(syncConf.salt.match(/../g) || [], b => parseInt(b, 16));
-    syncKey = await LedgerSync.derive(pass, salt);
+    const key = await LedgerSync.derive(pass, salt);
+    if (locked) { syncKey = null; throw new Error('已锁定'); }
+    syncKey = key;
     return true;
   }
   function syncLock() {
@@ -648,11 +678,14 @@
       } else {
         remoteText = await LedgerSync.pull(conf);
       }
+      if (locked) throw new Error('已锁定'); // 请求期间上锁就别再把明文装回内存
       const remote = remoteText ? await LedgerSync.open(remoteText, syncKey) : LedgerSync.emptyState();
+      if (locked) throw new Error('已锁定');
       const merged = LedgerSync.merge(state, remote);
       state = merged;
-      localStorage.setItem(KEY, JSON.stringify(state));
+      await persistNow();
       render();
+      if (locked) return;
       const changed = JSON.stringify(merged) !== JSON.stringify(remote);
       if (changed || !remoteText) {
         const content = await LedgerSync.seal(merged, syncKey, syncConf.salt);
@@ -699,6 +732,7 @@
           conf.url = $('#syUrl').value.trim();
           conf.user = $('#syUser').value.trim();
           if (!conf.url) return toast('请填写 WebDAV 地址');
+          if (!/^https:\/\//i.test(conf.url)) return toast('WebDAV 地址必须是 https://（安卓禁止明文 HTTP）');
         }
         const byteSalt = new Uint8Array(16);
         crypto.getRandomValues(byteSalt);
@@ -709,16 +743,23 @@
           // 云端已有数据时先采信信封里的 salt 再派生密钥，否则每台设备各用自己的新 salt，
           // 第二台设备必定解不开（见 README「跨设备」一条）。
           const probe = await LedgerSync.probe({ ...conf, token });
+          if (locked) return;
           if (provider === 'gist' && probe && probe.id) conf.gistId = probe.id;
           const remoteText = (provider === 'gist' ? !!conf.gistId : !!(probe && probe.exists))
             ? await LedgerSync.pull({ ...conf, token }) : null;
+          if (locked) return;
           const peerSalt = remoteText && LedgerSync.saltOf(remoteText);
           if (peerSalt) conf.salt = peerSalt;
           await syncUnlock(pass);
           const sealed = await LedgerSync.seal(state, syncKey, conf.salt);
+          if (locked) return;
           if (remoteText) {
-            state = LedgerSync.merge(state, await LedgerSync.open(remoteText, syncKey));
-            await LedgerSync.push({ ...conf, token }, await LedgerSync.seal(state, syncKey, conf.salt), probe.etag);
+            const remoteState = await LedgerSync.open(remoteText, syncKey);
+            if (locked) return;
+            state = LedgerSync.merge(state, remoteState);
+            const content = await LedgerSync.seal(state, syncKey, conf.salt);
+            if (locked) return;
+            await LedgerSync.push({ ...conf, token }, content, probe.etag);
           } else if (provider === 'gist') {
             // initGist 内部赋的是它自己那份 conf 的 gistId，必须把返回值接回来，
             // 否则本机没存下 id，下一次同步 pull 直接返回 null、push 打到 /gists/undefined。
@@ -726,8 +767,10 @@
           } else {
             await LedgerSync.push({ ...conf, token }, sealed);
           }
+          if (locked) return;
           saveSyncConf();
-          localStorage.setItem(KEY, JSON.stringify(state));
+          await persistNow();
+          if (locked) return;
           syncStatus.text = '已同步';
           syncStatus.at = Date.now();
           render();
@@ -798,10 +841,7 @@
 
   // ---------- app lock ----------
   let locked = false;
-  let bgAt = 0;
   function showLock() {
-    locked = true;
-    syncLock();
     $('#lockRoot').innerHTML = `
       <div class="lock-screen">
         <div class="lock-mark"><svg viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></div>
@@ -814,10 +854,20 @@
     const attempt = async () => {
       const pin = $('#pinInput').value;
       if (await AppLock.verify(pin)) {
-        locked = false;
-        bgAt = 0;
-        $('#lockRoot').innerHTML = '';
-        render();
+        try {
+          await unlockStore(pin);
+          locked = false;
+          $('#lockRoot').innerHTML = '';
+          render();
+          // 派生密钥期间如果已经切到后台，解锁完也别把明文留在后台。
+          if (document.hidden) { lockNow(); return; }
+          if (pendingImport) { const f = pendingImport; pendingImport = null; importFile(f); }
+        } catch (e) {
+          storeKey = null; storeSalt = null;
+          $('#pinErr').textContent = 'PIN 正确，但本地数据解不开';
+          $('#pinInput').value = '';
+          $('#pinInput').focus();
+        }
       } else {
         const left = AppLock.waitLeft();
         $('#pinErr').textContent = left > 0 ? `PIN 错误，请等待 ${Math.ceil(left / 1000)} 秒` : 'PIN 错误';
@@ -829,47 +879,106 @@
     $('#pinInput').onkeydown = e => { if (e.key === 'Enter') attempt(); };
     setTimeout(() => $('#pinInput')?.focus(), 50);
   }
+  // 锁定：立刻丢掉内存里的明文 state、存储密钥和界面上的明文，再盖锁屏。
+  function lockNow() {
+    if (!AppLock.configured()) return;
+    locked = true;
+    state = empty();
+    storeKey = null;
+    storeSalt = null;
+    ui.revealed.clear();
+    ui.focus = null;
+    closeSheet();
+    $('#menu').hidden = true;
+    syncLock();
+    render();
+    showLock();
+  }
   function appLockSheet() {
     const conf = AppLock.getConf();
     if (!conf) {
       openSheet('设置应用锁', `
-        <p class="hint">PIN 用 PBKDF2 加盐哈希保存，不存明文。锁定时会清空内存里的同步令牌和密钥。</p>
+        <p class="hint">PIN 用 PBKDF2 加盐哈希保存，不存明文。开启后本地账本用这个 PIN 加密存放；切到后台、锁屏或点「立即锁定」时，内存与界面里的明文会清空，回来要重新输入 PIN。</p>
         <div class="field"><label>PIN（4-8 位数字）</label><input id="lockP1" type="password" inputmode="numeric" maxlength="8"></div>
         <div class="field"><label>再输一次</label><input id="lockP2" type="password" inputmode="numeric" maxlength="8"></div>
-        <div class="field"><label>离开多久后自动锁定</label><select id="lockDelay"><option value="0">立即</option><option value="60">1 分钟</option><option value="300">5 分钟</option></select></div>
       `, '<button class="btn" id="lockSet">开启</button>');
       $('#lockSet').onclick = async () => {
         const p1 = $('#lockP1').value;
         if (p1 !== $('#lockP2').value) return toast('两次 PIN 不一致');
-        try { await AppLock.enable(p1, Number($('#lockDelay').value)); closeSheet(); toast('应用锁已开启'); }
-        catch (e) { toast(e.message); }
+        try {
+          await AppLock.enable(p1, 0);
+          storeSalt = newSaltB64();
+          storeIter = BackupCrypto.ITER;
+          storeKey = await deriveStoreKey(p1, storeSalt, storeIter);
+          await persistNow();
+          closeSheet();
+          toast('应用锁已开启，账本已加密存放');
+        } catch (e) {
+          AppLock.disable();
+          storeKey = null; storeSalt = null;
+          toast(e.message || '开启失败');
+        }
       };
       return;
     }
     openSheet('应用锁', `
-      <p class="hint">已开启。离开 ${AppLock.delay() ? AppLock.delay() / 60 + ' 分钟' : '立即'}后自动锁定。</p>
+      <p class="hint">已开启。切到后台或锁屏会立即锁定，内存与界面里的明文会清空。</p>
       <div class="group"><button class="btn secondary" id="lockNow">立即锁定</button></div>
       <div style="height:8px"></div>
       <button class="btn danger" id="lockOff">关闭应用锁</button>
     `);
-    $('#lockNow').onclick = () => { closeSheet(); showLock(); };
+    $('#lockNow').onclick = () => { closeSheet(); lockNow(); };
     $('#lockOff').onclick = async () => {
-      openSheet('关闭应用锁', '<p class="hint">需要验证当前 PIN。</p><div class="field"><input id="offPin" type="password" inputmode="numeric"></div>', '<button class="btn danger" id="offGo">关闭</button>');
+      openSheet('关闭应用锁', '<p class="hint">需要验证当前 PIN。关闭后账本会恢复为明文存放。</p><div class="field"><input id="offPin" type="password" inputmode="numeric"></div>', '<button class="btn danger" id="offGo">关闭</button>');
       $('#offGo').onclick = async () => {
         if (!await AppLock.verify($('#offPin').value)) {
           const left = AppLock.waitLeft();
           return toast(left > 0 ? `PIN 错误，请等待 ${Math.ceil(left / 1000)} 秒` : 'PIN 错误');
         }
-        AppLock.disable(); closeSheet(); toast('应用锁已关闭');
+        AppLock.disable();
+        await persistNow(); // 已经没有锁了，把内存里的 state 以明文写回
+        storeKey = null; storeSalt = null;
+        closeSheet(); toast('应用锁已关闭');
       };
     };
   }
 
+  // ---------- skins ----------
+  const SKINS = {
+    default: { name: '默认', light: '#f5f5f7', dark: '#111114', theme: 'light', swatch: '#5b5bd6' },
+    night:   { name: '夜光', light: '#F4F0FF', dark: '#07060B', theme: 'dark',  swatch: '#FF3D8F' },
+    candy:   { name: '软糖', light: '#FFF6F2', dark: '#2A2428', theme: 'light', swatch: '#F25C7A' },
+    acid:    { name: '酸柠', light: '#F3F3F0', dark: '#0B0B0B', theme: 'light', swatch: '#C8F000' }
+  };
+  let skin = localStorage.getItem('ledger.skin');
+  if (!SKINS[skin]) skin = 'default';
+  let theme = localStorage.getItem('ledger.theme');
+  if (theme !== 'light' && theme !== 'dark') theme = SKINS[skin].theme;
+
   // ---------- events ----------
   function applyTheme(next) {
+    theme = next;
     document.documentElement.dataset.theme = next;
     localStorage.setItem('ledger.theme', next);
-    $('meta[name="theme-color"]').content = next === 'dark' ? '#111114' : '#f5f5f7';
+    $('meta[name="theme-color"]').content = SKINS[skin][next];
+  }
+  function applySkin(next) {
+    skin = SKINS[next] ? next : 'default';
+    document.documentElement.dataset.skin = skin;
+    localStorage.setItem('ledger.skin', skin);
+    applyTheme(SKINS[skin].theme);
+  }
+  function skinSheet() {
+    openSheet('选择风格', `
+      <p class="hint">选一套配色与卡片样式，立即生效，刷新后保留。右上角的深浅色按钮继续控制当前风格的浅色 / 深色。</p>
+      <div class="reveal-list" id="skinList">${Object.entries(SKINS).map(([id, s]) => `<button class="identity-row ${skin === id ? 'on' : ''}" data-skin-pick="${id}"><span class="node-dot" style="background:${s.swatch}"></span><span class="node-text">${s.name}</span></button>`).join('')}</div>
+    `);
+    $('#skinList').onclick = e => {
+      const b = e.target.closest('[data-skin-pick]');
+      if (!b) return;
+      applySkin(b.dataset.skinPick);
+      $$('#skinList .identity-row').forEach(x => x.classList.toggle('on', x.dataset.skinPick === skin));
+    };
   }
   $('#btnTheme').onclick = e => {
     const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
@@ -898,13 +1007,27 @@
     const a = b.dataset.action;
     if (a === 'sync') syncSheet();
     if (a === 'lock') appLockSheet();
+    if (a === 'skin') skinSheet();
     if (a === 'export') exportSheet();
     if (a === 'import') $('#fileInput').click();
     if (a === 'demo') loadDemo();
     if (a === 'about') openSheet('关于账号簿', '<p class="hint">本地优先的账号关系管理工具。数据默认只存在这台设备的浏览器里；导出备份时用你的密码加密，密钥不会保存。清空浏览器数据会一并清掉本地记录，请定期导出备份。</p>');
     if (a === 'wipe') {
-      openSheet('清空全部数据', '<p class="hint">这会删除这台设备上的所有身份和网站记录，无法撤销。建议先导出备份。</p>', '<button class="btn danger" id="wipeGo">确认清空</button>');
-      $('#wipeGo').onclick = () => { state = empty(); ui.focus = null; closeSheet(); commit(); toast('已清空'); };
+      openSheet('清空全部数据', '<p class="hint">这会删除这台设备上的所有身份和网站记录，连同应用锁与同步配置一起清掉，无法撤销。建议先导出备份。</p>', '<button class="btn danger" id="wipeGo">确认清空</button>');
+      $('#wipeGo').onclick = () => {
+        state = empty();
+        ui.focus = null;
+        ui.revealed.clear();
+        pendingImport = null;
+        AppLock.disable();
+        storeKey = null; storeSalt = null;
+        syncConf = null;
+        syncLock();
+        saveSyncConf();
+        closeSheet();
+        commit();
+        toast('已清空');
+      };
     }
   };
   function setTab(name) {
@@ -962,7 +1085,16 @@
       renderMap();
     }
   });
-  $('#fileInput').onchange = async e => { const f = e.target.files[0]; if (f) await importFile(f); e.target.value = ''; };
+  // 系统文件选择器会把应用切到后台；如果因此上锁，先把挑好的 File 记在内存里，
+  // 解锁后接着导入，不丢这次操作。
+  let pendingImport = null;
+  $('#fileInput').onchange = async e => {
+    const f = e.target.files[0];
+    e.target.value = '';
+    if (!f) return;
+    if (locked) { pendingImport = f; return; }
+    await importFile(f);
+  };
 
   // 分组页：折叠状态只放内存，不落 localStorage——它不是数据，重启回默认全展开更好找
   $('#groupList').onclick = e => {
@@ -1010,22 +1142,17 @@
   });
 
   // ---------- init ----------
-  const savedTheme = localStorage.getItem('ledger.theme');
-  if (savedTheme === 'dark') {
-    document.documentElement.dataset.theme = 'dark';
-    $('meta[name="theme-color"]').content = '#111114';
-  }
+  document.documentElement.dataset.skin = skin;
+  applyTheme(theme); // 同时写 theme-color
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     navigator.serviceWorker.register('./sw.js').catch(() => {});
   }
   window.addEventListener('resize', () => { if (ui.tab === 'map') drawLines(); });
+  // 切到后台就锁：内存与 DOM 里的明文不能留给任务切换缩略图或驻留进程。
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) { bgAt = Date.now(); return; }
-    if (!AppLock.configured() || locked || !bgAt) return;
-    const elapsed = Date.now() - bgAt;
-    if (elapsed >= AppLock.delay() * 1000) showLock();
+    if (document.hidden && AppLock.configured() && !locked) lockNow();
   });
-  if (AppLock.configured()) showLock();
+  if (AppLock.configured()) lockNow();
   else render();
 
   // ---------- Android 返回键 ----------
