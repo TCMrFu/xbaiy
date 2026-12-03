@@ -1,0 +1,27 @@
+#!/bin/sh
+# 提交前跑六套本地测试（无网络、无副作用，约 5-8 秒）。
+# gist-config 那套要 GitHub 令牌、要起浏览器、40 秒，不进 hook，需要时手动：
+#   bash ledger/tools/test-all.sh --online
+#
+# 启用方式（新克隆的仓库需要执行一次）：
+#   git config core.hooksPath ledger/tools/git-hooks
+set -u
+
+ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || exit 0
+SUITE="$ROOT/ledger/tools/test-all.sh"
+[ -f "$SUITE" ] || exit 0
+
+# 只对代码改动跑：纯文档、截图的提交不拦
+if ! git diff --cached --name-only --diff-filter=ACMR | grep -qE '(^ledger/[^/]*\.(js|css|html|webmanifest)$|^ledger/tools/.*\.(js|cjs|py)$|^apk/.*\.(py|js|gradle|xml)$)'; then
+  echo "pre-commit: 无代码改动，跳过测试"
+  exit 0
+fi
+
+out="$(bash "$SUITE" 2>&1)"
+if [ $? -ne 0 ]; then
+  printf '\n✗ 测试未通过，提交已中止：\n\n%s\n\n' "$out"
+  echo "绕过（不推荐）：git commit --no-verify"
+  exit 1
+fi
+
+echo "✓ 六套测试通过"
