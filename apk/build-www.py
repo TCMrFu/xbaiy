@@ -17,7 +17,7 @@ DST = os.path.join(ROOT, "www")
 # APK 里只要运行期资源；截图、工具脚本、说明页、README 都不进包
 KEEP = [
     "index.html", "styles.css", "app.js", "backup-crypto.js", "sync.js", "applock.js",
-    "sites.js", "import-parse.js",
+    "sites.js", "query.js", "import-parse.js",
     "manifest.webmanifest", "icon.svg",
     "icon-192.png", "icon-256.png", "icon-512.png", "icon-maskable-512.png", "apple-touch-icon.png",
     "fonts",

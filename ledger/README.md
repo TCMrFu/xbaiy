@@ -71,6 +71,39 @@ python -m http.server 8765 --bind 127.0.0.1   # 在 ledger/ 目录下执行
 打码开启时身份名走 `mapNames()` 那套「类型 + 序号」（邮箱 1、邮箱 2），
 否则两个邮箱打出来都是等长圆点，光靠颜色分不清。
 
+## 搜、收藏、回收站
+
+站点页顶部是搜索框，下面是分类页签和排序条。
+
+搜索在本地内存里做，几十上百条不需要防抖：空格分词、**多词是 AND**、大小写不敏感，
+字段覆盖站点名、域名、账号、备注、分类，外加**它关联的那些身份**——所以搜一个邮箱，
+它注册过的所有站会一起出来。命中的词包 `<mark>`（先转义再插标签），跨字段的 AND
+在单行上只亮它自己的那部分词，否则搜「某邮箱 + 开发」会得到一行毫无高亮的结果。
+桌面端按 `/` 跳进搜索框，`Esc` 清空。搜不到明确说没找到，不退化成一屏全部。
+
+收藏（`fav`）是站点上的一个布尔字段，跟其它字段一样走 `touch()` 参与同步合并。
+收藏的站永远置顶，行左再加一道强调色描边，扫列表时不用盯着星星看。
+
+排序三档：最近更新（默认）、名称（`zh-CN` 拼音序，汉字排在拉丁字母前）、分类。
+
+删除不再直接消失：身份和站点都会把快照推进回收站（`ledger.trash`，**只在本机**，
+不进同步 state——它是防手滑的安全网，不该让墓碑跟着上云）。保留 30 天或攒到 50 条
+自动清，菜单里有角标显示条数。恢复时清掉墓碑、把站点重新挂回原来的身份，如果同步
+已经把同 id 的条目带回来，就不重复插入。
+
+「待整理」是个开关式页签，只在真有东西挂着时出现：筛出没关联身份的站点。按身份页顶部
+还是一条摘要（几个站没关联、几个身份还没站点），点「去整理」直接跳到筛好的站点页。
+
+点域名弹确认后打开那家网站。这里有个**只能真机验、桌面浏览器测不出**的坑：Capacitor 的
+WebView 没开 `setSupportMultipleWindows`、也没实现 `onCreateWindow`，`target="_blank"` 的
+链接点下去直接被吞掉，连 `shouldOverrideUrlLoading` 都不触发。所以原生壳里改走
+`location.href`（由 `bridge.launchIntent()` 交给系统浏览器），浏览器/PWA 里才用
+`window.open(url, '_blank', 'noopener')`。
+
+搜索/排序/回收站的纯逻辑都在 `query.js`（UMD，Node 可直接 require），测试是
+`tools/test-query.cjs`（32 例），端到端是 `tools/search-trash-check.py`（30 项，
+真浏览器：搜索各字段、高亮、无结果、收藏置顶、排序、待整理、点域名弹确认、回收站进出）。
+
 ## 导入表格与记事本文档
 
 菜单里的「导入备份 / 表格 / 文本」和直接把文件拖进窗口都走同一个入口，按扩展名分流：
@@ -106,7 +139,7 @@ python -m http.server 8765 --bind 127.0.0.1   # 在 ledger/ 目录下执行
 ## 测试
 
 ```bash
-bash tools/test-all.sh              # 八套本地：crypto / sync / transport / lock / crossdevice / gist-cleanup / import / sites
+bash tools/test-all.sh              # 九套本地：crypto / sync / transport / lock / crossdevice / gist-cleanup / import / sites / query
 bash tools/test-all.sh --online     # 再加 gist-config（真调 GitHub API，需 GH_TOKEN 与 SYNC_PASS）
 ```
 
@@ -117,6 +150,7 @@ node --check app.js && node --check sync.js   # 语法
 node tools/test-crypto.cjs                    # 加解密往返、错密码、独立 PBKDF2 交叉验证
 node tools/test-import.cjs                    # 表格/文本解析、归类、关联、去重、异常输入
 node tools/test-sites.cjs                      # 站点目录体检：格式、重名、重域名、分类一致性
+node tools/test-query.cjs                      # 搜索分词/跨字段命中/高亮转义/排序/回收站过期
 node tools/test-sync.cjs                      # 时钟覆盖、平局、墓碑、链接清理
 node tools/test-transport.cjs                 # mock fetch：Gist/WebDAV 鉴权、ETag/412/404
 node tools/test-lock.cjs                      # PIN 失败递增延迟、等待期不可绕过、重启后仍生效
@@ -127,7 +161,7 @@ python tools/gist-config.py                   # 真 Gist 端到端；自带备�
 
 ### 提交前自动跑
 
-`core.hooksPath` 指向 `tools/git-hooks`，提交到代码时自动跑六套，失败即中止。
+`core.hooksPath` 指向 `tools/git-hooks`，提交到代码时自动跑九套，失败即中止。
 **新克隆的仓库要先执行一次**，否则钩子静默不生效：
 
 ```bash
@@ -143,6 +177,7 @@ git config core.hooksPath ledger/tools/git-hooks
 python tools/offline-check.py                 # 断言 SW 已接管、25 个 shell 资源（含字体）已缓存、离线可完整渲染
 python tools/group-view-check.py              # 真浏览器：按身份分组、未关联桶、折叠状态在重渲染后保持
 python tools/sites-ui-check.py                # 真浏览器：选择器渲染 492 条、分类切换、中英域名搜索、选中落地
+python tools/search-trash-check.py            # 真浏览器：搜索/高亮/收藏置顶/排序/待整理/点域名/回收站进出
 ```
 
 ## 图标
@@ -176,7 +211,7 @@ python tools/make-screenshots.py              # 需调试浏览器（CDP 9222）
 
 1. `index.html` 有 CSP meta：`script-src 'self'`。新增脚本必须走外链，内联事件一律不可用。
 2. `style-src` 含 `'unsafe-inline'`，因为关系图连线要在 JS 里拼 `stroke` 等样式。
-3. **改任何 shell 资源都要 bump `sw.js` 的 `CACHE`**（当前 `ledger-v30`），否则已有客户端会一直跑旧代码。
+3. **改任何 shell 资源都要 bump `sw.js` 的 `CACHE`**（当前 `ledger-v36`），否则已有客户端会一直跑旧代码。
 4. 关系图的连线样式写在 `app.js` 模板字符串里，不在 CSS 里；身份配色是 `styles.css` 的 `--id-1..8`，深浅两套都要配。
 5. 令牌、派生密钥不得写入 localStorage / sessionStorage / URL。
 
@@ -187,8 +222,9 @@ index.html   结构 + CSP
 styles.css   全部视觉（1.0 token 在 :root 与 [data-theme=dark]；夜光/软糖/酸柠在文件末尾按 data-skin 分块）
 fonts/       皮肤字体（woff2），只在对应皮肤下加载
 sites.js     站点目录：492 个主流站点与 AI 服务，纯数据（UMD，Node 可直跑）
-app.js       数据层、CRUD、卡包、按身份分组、关系图、打码、导入导出、同步面板
+app.js       数据层、CRUD、卡包、按身份分组、关系图、打码、导入导出、同步面板、回收站
 import-parse.js 表格/文本解析、归类与关联建议（UMD，Node 可直跑）
+query.js     搜索分词/高亮/排序/回收站策略，纯函数（UMD，Node 可直跑）
 backup-crypto.js / sync.js / applock.js
 sw.js        cache-first shell
 manifest.webmanifest

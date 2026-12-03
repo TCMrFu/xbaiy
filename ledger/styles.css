@@ -51,10 +51,15 @@ button:focus { outline: none; }
 button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
 
-.app { max-width: 860px; margin: 0 auto; padding: 0 16px 100px; }
+/* 容器把刘海和手势条让出来；max() 保证桌面端仍是原来的 16px */
+.app {
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 0 max(16px, env(safe-area-inset-right)) calc(100px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+}
 
 /* top bar */
-.topbar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 0 12px; background: var(--bg); }
+.topbar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: calc(18px + env(safe-area-inset-top)) 0 12px; background: var(--bg); }
 .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .brand-mark { width: 34px; height: 34px; border-radius: 10px; background: url("icon.svg") center / contain no-repeat; flex: none; }
 .brand h1 { margin: 0; font-size: 19px; letter-spacing: .3px; }
@@ -71,7 +76,7 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 
 /* tabs */
 .tabs { display: flex; gap: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 4px; margin: 8px 0 20px; }
-.tab { flex: 1; padding: 9px 6px; border: 0; border-radius: 10px; background: transparent; color: var(--sub); font-weight: 600; }
+.tab { flex: 1; padding: 11px 6px; min-height: 42px; border: 0; border-radius: 10px; background: transparent; color: var(--sub); font-weight: 600; transition: background .15s ease, color .15s ease; }
 .tab.active { background: var(--accent); color: var(--on-accent); }
 .view { display: none; }
 .view.active { display: block; animation: fade .2s ease; }
@@ -117,22 +122,60 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 .add-hint:hover { border-color: var(--accent); color: var(--accent); }
 
 /* sites */
-.filters { display: flex; gap: 7px; overflow-x: auto; margin-bottom: 16px; padding-bottom: 4px; }
-.filters button { flex: none; padding: 7px 13px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); color: var(--sub); }
+.searchbar { position: relative; display: flex; align-items: center; margin-bottom: 12px; }
+.searchbar .search-icon { position: absolute; left: 13px; color: var(--sub); pointer-events: none; width: 18px; height: 18px; }
+.searchbar input { width: 100%; padding: 11px 40px 11px 40px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--text); }
+.searchbar input:focus { border-color: var(--accent); outline: none; }
+/* 搜索框自带的清除按钮在 WebView 里样式不一，统一隐藏，用我们自己的 */
+.searchbar input::-webkit-search-cancel-button { display: none; }
+.search-clear { position: absolute; right: 6px; width: 30px; height: 30px; display: grid; place-items: center; border: 0; border-radius: 8px; background: transparent; color: var(--sub); }
+.search-clear:hover { background: var(--accent-soft); color: var(--accent); }
+.search-clear svg { width: 16px; height: 16px; }
+.filters { display: flex; gap: 7px; overflow-x: auto; margin-bottom: 10px; padding-bottom: 4px; }
+.filters button { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 8px 13px; min-height: 36px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); color: var(--sub); transition: background .15s ease, border-color .15s ease, color .15s ease; }
 .filters button.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+/* 计数压在页签上：分类多的时候先知道哪格有东西，少点几次空页 */
+.chip-n { font-size: 11px; opacity: .62; font-variant-numeric: tabular-nums; }
+.filters button.on .chip-n { opacity: .85; }
+/* 待整理页签用虚线边，跟真分类区分开 */
+.filters button.tidy-chip { border-style: dashed; }
+.filters button.tidy-chip.on { border-style: solid; }
+.sorter { display: flex; gap: 6px; margin-bottom: 14px; }
+.sorter button { padding: 7px 11px; min-height: 34px; font-size: 12px; border: 0; border-radius: 8px; background: transparent; color: var(--sub); transition: background .15s ease, color .15s ease; }
+.sorter button.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
 .site-list { display: grid; gap: 10px; }
 .site-group-title { font-size: 12px; color: var(--sub); font-weight: 700; margin: 10px 2px 2px; }
-.site-row { display: flex; align-items: center; gap: 12px; padding: 12px 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; }
+.site-row { display: flex; align-items: center; gap: 12px; padding: 12px 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; transition: border-color .15s ease, transform .12s ease; }
+.site-row:active { transform: scale(.994); }
+/* 收藏的左侧描一道强调色，扫列表时不用看星星也能找到 */
+.site-row.fav { border-left: 3px solid var(--accent); padding-left: 12px; }
 .site-icon { width: 42px; height: 42px; flex: none; border-radius: 12px; display: grid; place-items: center; font-weight: 700; color: #fff; font-size: 15px; }
 .site-meta { min-width: 0; flex: 1; }
 .site-name { font-weight: 600; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .tag { font-size: 11px; padding: 2px 7px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
 .site-handle { font-size: 12px; color: var(--sub); margin-top: 2px; word-break: break-all; }
-.site-links { font-size: 12px; color: var(--sub); margin-top: 3px; }
+.site-links { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; color: var(--sub); margin-top: 3px; }
+/* 域名本身是个按钮：点它开网站，所以要去掉按钮默认外观但留住触控面积 */
+.site-domain { color: var(--sub); opacity: .85; border: 0; background: none; padding: 2px 0; font: inherit; font-size: 12px; min-height: 24px; }
+.site-domain:hover { color: var(--accent); opacity: 1; text-decoration: underline; }
+.site-domain::after { content: "↗"; margin-left: 3px; font-size: 10px; opacity: .7; }
+.site-links .warn { color: var(--danger); }
+/* 搜索时命中的身份用强调色，跟正文区分开 */
+.site-hit { color: var(--accent); font-weight: 600; }
+mark { background: var(--accent-soft); color: var(--accent); border-radius: 3px; padding: 0 1px; }
 .site-actions { display: flex; gap: 4px; flex: none; }
-.site-actions button { border: 0; background: transparent; color: var(--sub); padding: 7px; border-radius: 8px; }
+.site-actions button { border: 0; background: transparent; color: var(--sub); padding: 8px; border-radius: 9px; min-width: 38px; min-height: 38px; display: grid; place-items: center; transition: background .15s ease, color .15s ease; }
 .site-actions button:hover { background: var(--accent-soft); color: var(--accent); }
+/* 收藏按钮：未收藏是空心星，收藏后填实 */
+.fav-btn.on { color: var(--accent); }
+.fav-btn.on svg { fill: currentColor; }
 .empty { text-align: center; color: var(--sub); padding: 50px 20px; border: 1.5px dashed var(--line); border-radius: 16px; }
+
+/* trash */
+.trash-list { display: grid; gap: 8px; }
+.trash-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; }
+.trash-row .site-meta { min-width: 0; }
+.menu-badge { margin-left: 6px; font-size: 11px; padding: 1px 6px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
 
 /* groups by identity */
 .group-list { display: grid; gap: 12px; }
@@ -150,6 +193,10 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 .group-body .site-row { border: 0; background: transparent; padding: 7px 4px; }
 .group-body .site-row:hover { background: var(--accent-soft); border-radius: 10px; }
 .group-empty { padding: 14px 6px; color: var(--sub); font-size: 13px; text-align: center; }
+/* 身份页顶部的待整理摘要：两条都清空后自己就消失了 */
+.tidy-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; margin-bottom: 12px; border: 1px dashed var(--line); border-radius: 12px; color: var(--sub); font-size: 13px; }
+.tidy-bar b { color: var(--accent); font-variant-numeric: tabular-nums; }
+.tidy-go { flex: none; border: 0; padding: 7px 12px; min-height: 34px; border-radius: 9px; background: var(--accent-soft); color: var(--accent); font-weight: 600; font-size: 13px; }
 
 /* map */
 .map-hint { color: var(--sub); font-size: 13px; margin: 0 0 10px; }
@@ -167,7 +214,7 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 .map > .map-col { position: relative; z-index: 1; }
 
 /* fab */
-.fab { position: fixed; right: max(20px, calc(50% - 430px)); bottom: 24px; width: 56px; height: 56px; border-radius: 18px; border: 0; background: var(--accent); color: var(--on-accent); display: grid; place-items: center; box-shadow: 0 10px 25px rgba(91,91,214,.4); z-index: 15; }
+.fab { position: fixed; right: max(20px, calc(50% - 430px)); bottom: calc(24px + env(safe-area-inset-bottom)); width: 56px; height: 56px; border-radius: 18px; border: 0; background: var(--accent); color: var(--on-accent); display: grid; place-items: center; box-shadow: 0 10px 25px rgba(91,91,214,.4); z-index: 15; }
 .fab svg { width: 26px; height: 26px; stroke-width: 2.4; }
 
 /* sheet */
@@ -188,6 +235,8 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 .btn.secondary { background: var(--panel); color: var(--text); border: 1px solid var(--line); }
 .btn.danger { background: var(--danger); }
 .btn-row { display: flex; gap: 8px; }
+/* 行内小按钮（回收站的「恢复」）：必须写在 .btn 之后才能盖住 width/flex */
+.btn.small { width: auto; padding: 7px 12px; font-size: 13px; flex: none; }
 .picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 8px; max-height: 320px; overflow-y: auto; padding: 2px; }
 /* 名称长到 NotebookLM / Character.AI 这种两行才算完整，截成 Notebook… 就选不出东西了 */
 .pick { display: flex; align-items: center; gap: 8px; padding: 9px; border: 1px solid var(--line); border-radius: 11px; background: var(--panel); text-align: left; min-width: 0; }

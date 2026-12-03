@@ -91,9 +91,11 @@ def main():
 	check("分类来自目录", cat == "AI", cat)
 	check("配色来自目录", "217, 119, 87" in color or "d97757" in color.lower(), color)
 
-	# 分类筛选页签数量 = 16（全部 + 15）
-	chips = val("document.querySelectorAll('#siteFilters button').length")
+	# 分类筛选页签数量 = 16（全部 + 15）；「待整理」是额外开关，不算分类，单独计
+	chips = val("document.querySelectorAll('#siteFilters button:not(.tidy-chip)').length")
 	check("筛选页签 16 个", chips == 16, chips)
+	tidy = val("(()=>{const b=document.querySelector('#siteFilters .tidy-chip');return b?b.innerText.replace(/\s+/g,''):''})()")
+	check("待整理页签只在有未关联站点时出现", tidy == '' or tidy.startswith('待整理'), tidy)
 
 	print()
 	print("全部通过" if fail == 0 else f"{fail} 项未通过")

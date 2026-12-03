@@ -98,8 +98,30 @@
     render();
     return p;
   }
+
+  // ---------- 回收站 ----------
+  // 只存本机，不进同步 state：它是防手滑的安全网，不需要跨设备，也不该把墓碑撑大。
+  // 删身份/站点时整条快照进来，30 天或攒够 50 条自动清。
+  const TRASH_KEY = 'ledger.trash';
+  function readTrash() {
+    try {
+      const list = JSON.parse(localStorage.getItem(TRASH_KEY) || '[]');
+      return LedgerQuery.trashPrune(list, Date.now());
+    } catch { return []; }
+  }
+  function writeTrash(list) {
+    try { localStorage.setItem(TRASH_KEY, JSON.stringify(LedgerQuery.trashPrune(list, Date.now()))); } catch { /* 满盘就算了 */ }
+  }
+  let trash = readTrash();
+  function pushTrash(entry) {
+    trash = LedgerQuery.trashPush(trash, entry, Date.now());
+    writeTrash(trash);
+  }
   let masked = localStorage.getItem('ledger.mask') !== '0';
-  const ui = { tab: 'wallet', kind: 'email', cat: '全部', focus: null, active: 0, revealed: new Set(), closed: new Set() };
+  const ui = {
+    tab: 'wallet', kind: 'email', cat: '全部', focus: null, active: 0, revealed: new Set(), closed: new Set(),
+    q: '', sort: 'recent',
+  };
   const shown = (v, id) => (!masked || ui.revealed.has(id)) ? esc(v) : '<span class="masked">' + '•'.repeat(Math.min(14, Math.max(6, String(v ?? '').length))) + '</span>';
 
   function toast(text, undo) {
@@ -164,6 +186,13 @@
   function render() {
     $('#summary').textContent = `${state.identities.length} 个身份 · ${state.accounts.length} 个网站与 App`;
     $('#btnMask').classList.toggle('off', !masked);
+    // 菜单里的回收站角标：有东西才显示，数字就是条数
+    const badge = $('#trashN');
+    if (badge) {
+      const n = LedgerQuery.trashPrune(trash, Date.now()).length;
+      badge.textContent = n ? String(n) : '';
+      badge.hidden = !n;
+    }
     renderKinds();
     renderWallet();
     renderSites();
@@ -197,27 +226,90 @@
       if (idx !== ui.active) { ui.active = Math.max(0, Math.min(list.length - 1, idx)); $$('#dots i').forEach((d, k) => d.classList.toggle('on', k === ui.active)); }
     };
   }
-  function renderSites() {
-    const list = state.accounts.filter(a => ui.cat === '全部' || a.category === ui.cat);
-    $('#siteFilters').innerHTML = categories.map(c => `<button data-cat="${esc(c)}" class="${ui.cat === c ? 'on' : ''}">${esc(c)}</button>`).join('');
-    $('#siteList').innerHTML = list.length ? list.map(a => {
+  // 搜索在站点页顶部。分词 AND、命中高亮、跨身份（搜邮箱能带出它注册过的站）。
+  // 分类筛选与搜索是叠加关系：先按分类筛，再在结果里搜。
+  const SORT_LABEL = { recent: '最近更新', name: '名称', category: '分类' };
+
+  function siteRows(list, terms) {
+    if (!list.length) return '';
+    return list.map(a => {
       const p = findPreset(a.name);
       const color = a.color || p?.[3] || 'var(--site-fallback)';
-      const links = (a.identityIds || []).map(id => state.identities.find(i => i.id === id)?.value).filter(Boolean);
-      return `<div class="site-row" data-id="${a.id}" draggable="true">
+      const linked = (a.identityIds || []).map(id => state.identities.find(i => i.id === id)).filter(Boolean);
+      // 搜索时：命中身份的那几个直接高亮原文（是用户自己敲的词，不算泄露），
+      // 其余保持打码。否则搜邮箱会得到一行没有任何高亮的「疑似误命中」。
+      const links = linked.length
+        ? linked.map(i => {
+          // 多词查询是跨字段 AND：这一行只涵盖其中一部分词，所以只要沾上任意一个词就该点亮
+          const hay = LedgerQuery.identityHaystack(i);
+          const hit = terms.some(t => LedgerQuery.matches(hay, [t]));
+          return hit ? `<span class="site-hit">${LedgerQuery.highlight(i.value, terms)}</span>` : shown(i.value, a.id);
+        }).join(' · ')
+        : '<span class="warn">未关联身份</span>';
+      // 搜索时把名称、账号、域名都过一遍高亮，用户一眼能看到为什么命中
+      const name = terms.length ? LedgerQuery.highlight(a.name, terms) : esc(a.name);
+      const handle = a.handle ? (terms.length ? LedgerQuery.highlight(a.handle, terms) : shown(a.handle, a.id)) : '';
+          const domain = a.domain
+            ? (terms.length
+              ? `<button class="site-domain" data-open="${esc(a.domain)}" title="打开 ${esc(a.domain)}">${LedgerQuery.highlight(a.domain, terms)}</button>`
+              : `<button class="site-domain" data-open="${esc(a.domain)}" title="打开 ${esc(a.domain)}">${esc(a.domain)}</button>`)
+            : '';
+      return `<div class="site-row${a.fav ? ' fav' : ''}" data-id="${a.id}" draggable="true">
         <div class="site-icon" style="background:${esc(color)}">${esc(a.name.slice(0, 1).toUpperCase())}</div>
         <div class="site-meta">
-          <div class="site-name">${esc(a.name)}${a.category ? `<span class="tag">${esc(a.category)}</span>` : ''}</div>
-          ${a.handle ? `<div class="site-handle">账号：${shown(a.handle, a.id)}</div>` : ''}
-          ${links.length ? `<div class="site-links">${links.map(v => shown(v, a.id)).join(' · ')}</div>` : '<div class="site-links">未关联身份</div>'}
+          <div class="site-name">${name}${a.category ? `<span class="tag">${esc(a.category)}</span>` : ''}</div>
+          ${handle ? `<div class="site-handle">账号：${handle}</div>` : ''}
+          <div class="site-links">${domain ? `<span class="site-domain">${domain}</span>` : ''}${links}</div>
         </div>
         <div class="site-actions">
+          <button data-fav="${a.id}" class="fav-btn${a.fav ? ' on' : ''}" title="${a.fav ? '取消收藏' : '收藏并置顶'}" aria-pressed="${a.fav ? 'true' : 'false'}">
+            <svg viewBox="0 0 24 24"><path d="m12 3.6 2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.5 9.8l5.9-.9Z"/></svg>
+          </button>
           <button data-eye="${a.id}" title="临时显示"><svg viewBox="0 0 24 24"><path d="M2.5 12s3.6-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.6 6.5-9.5 6.5S2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="2.6"/></svg></button>
           <button data-edit-acc="${a.id}" title="编辑"><svg viewBox="0 0 24 24"><path d="m14 5 5 5M4 20l4.5-1 11-11a2 2 0 0 0-3-3l-11 11L4 20Z"/></svg></button>
         </div>
       </div>`;
-    }).join('') : '<div class="empty">这里还没有网站。点右下角的加号添加。</div>';
+    }).join('');
   }
+
+  // 「待整理」不是真分类，是个筛选开关：找出没挂身份的站点，或是空壳身份。
+  const TIDY = '__tidy';
+  function renderSites() {
+    const terms = LedgerQuery.parseQuery(ui.q);
+    const unlinked = state.accounts.filter(a => !(a.identityIds || []).length);
+    const inCat = ui.cat === TIDY
+      ? unlinked
+      : state.accounts.filter(a => ui.cat === '全部' || a.category === ui.cat);
+    const filtered = terms.length ? inCat.filter(a => LedgerQuery.matches(LedgerQuery.haystackOf(a, state.identities), terms)) : inCat;
+    const list = LedgerQuery.sortAccounts(filtered, ui.sort);
+
+    // 页签带计数：分类多的时候，先知道哪一格有东西再点，少点几次空页
+    const tally = {};
+    for (const a of state.accounts) tally[a.category] = (tally[a.category] || 0) + 1;
+    const chips = categories.map(c => {
+      const n = c === '全部' ? state.accounts.length : (tally[c] || 0);
+      return `<button data-cat="${esc(c)}" class="${ui.cat === c ? 'on' : ''}">${esc(c)}<span class="chip-n">${n}</span></button>`;
+    });
+    // 待整理只在真有东西挂着时出现，否则这个页签永远是 0，白占地方
+    if (unlinked.length) chips.push(`<button data-cat="${TIDY}" class="tidy-chip ${ui.cat === TIDY ? 'on' : ''}">待整理<span class="chip-n">${unlinked.length}</span></button>`);
+    $('#siteFilters').innerHTML = chips.join('');
+
+    $('#siteSort').innerHTML = Object.entries(SORT_LABEL).map(([k, label]) =>
+      `<button data-sort="${k}" class="${ui.sort === k ? 'on' : ''}">${label}</button>`).join('');
+
+    if (!list.length) {
+      $('#siteList').innerHTML = terms.length
+        ? `<div class="empty">没找到「${esc(ui.q.trim())}」<br><span class="hint">换个词试试，或者清空搜索看全部。</span></div>`
+        : ui.cat === TIDY
+          ? '<div class="empty">没有待整理的站点。<br><span class="hint">每个网站都挂到身份上了。</span></div>'
+          : '<div class="empty">这个分类还没有网站。点右下角的加号添加。</div>';
+      return;
+    }
+    const hint = ui.cat === TIDY
+      ? '<p class="map-hint">这些站点还没关联身份，点右边的编辑补上。</p>' : '';
+    $('#siteList').innerHTML = hint + siteRows(list, terms);
+  }
+
   // 按身份分组：一个问题一条答案——这个邮箱/手机号到底注册过哪些站。
   // 组按站点数从多到少排，空组也留着（说明这个身份还没录任何站点），
   // 没挂身份的记录单独一桶，方便回头补关联。
@@ -262,7 +354,15 @@
       </section>`;
 
     const nameOf = mapNames();
-    wrap.innerHTML = groups.map(g => {
+    const emptyIds = groups.filter(g => !g.sites.length);
+    // 顶部一条「待整理」提示：把两类欠收拾的东西报个数，点一下就跳到对应的站点筛选
+    const tidy = (unlinked.length || emptyIds.length)
+      ? `<div class="tidy-bar">
+          <span class="tidy-text">${unlinked.length ? `<b>${unlinked.length}</b> 个站点没关联身份` : ''}${unlinked.length && emptyIds.length ? ' · ' : ''}${emptyIds.length ? `<b>${emptyIds.length}</b> 个身份还没站点` : ''}</span>
+          ${unlinked.length ? '<button class="tidy-go" data-tidy-go>去整理</button>' : ''}
+        </div>`
+      : '';
+    wrap.innerHTML = tidy + groups.map(g => {
       // 打码时所有邮箱都是等长圆点，光靠颜色分不清，借 mapNames 的「类型 + 序号」或标签
       const nm = masked
         ? nameOf(g.id)
@@ -351,12 +451,16 @@
       state.deleted[id] = t;
       state.identities.splice(idx, 1);
       state.accounts.forEach(a => { a.identityIds = (a.identityIds || []).filter(x => x !== id); });
+      // 快照连同「它连过哪些站」一起存，恢复时能原样接回去
+      pushTrash({ kind: 'identity', id, item, links: links.map(x => ({ id: x.acc.id, ids: x.ids })) });
       closeSheet(); commit();
       toast('已删除身份', () => {
         state.identities.splice(idx, 0, item);
         links.forEach(x => { x.acc.identityIds = x.ids; });
         delete state.deleted[id];
         touch(item);
+        trash = trash.filter(x => !(x.kind === 'identity' && x.id === id));
+        writeTrash(trash);
         commit();
       });
     };
@@ -445,11 +549,14 @@
       const t = touch();
       state.deleted[existing.id] = t;
       state.accounts.splice(idx, 1);
+      pushTrash({ kind: 'account', id: existing.id, item: existing });
       closeSheet(); commit();
       toast('已删除网站', () => {
         state.accounts.splice(idx, 0, existing);
         delete state.deleted[existing.id];
         touch(existing);
+        trash = trash.filter(x => !(x.kind === 'account' && x.id === existing.id));
+        writeTrash(trash);
         commit();
       });
     };
@@ -513,6 +620,80 @@
   }
 
   const MAX_IMPORT = 5 * 1024 * 1024;
+
+  // 回收站：删掉的东西在这里躺 30 天（最多 50 条），可单条恢复或清空。
+  // 恢复时按快照重建，并跳过已存在的同 id 条目——同步可能已经把同一条从别的设备带回来。
+  function trashSheet() {
+    const list = LedgerQuery.trashPrune(trash, Date.now());
+    trash = list;
+    writeTrash(list);
+    const rows = list.length ? list.map(t => {
+      const isId = t.kind === 'identity';
+      const name = isId ? `${kindName(t.item.type)} ${t.item.value}` : t.item.name;
+      const sub = isId
+        ? (t.item.label ? esc(t.item.label) : '身份')
+        : [t.item.domain, t.item.category].filter(Boolean).map(esc).join(' · ');
+      const days = LedgerQuery.remainingDays(t, Date.now());
+      return `<div class="trash-row">
+        <div class="site-meta">
+          <div class="site-name">${esc(name)}<span class="tag">${isId ? '身份' : '网站'}</span></div>
+          <div class="site-links">${sub || '—'} · 还有 ${days} 天</div>
+        </div>
+        <button class="btn small" data-restore="${esc(t.kind)}:${esc(t.id)}">恢复</button>
+      </div>`;
+    }).join('') : '<div class="empty">回收站是空的。<br><span class="hint">删除的网站和身份会在这里保留 30 天。</span></div>';
+
+    openSheet('回收站', `
+      <p class="hint">删除的条目在这里保留 30 天，最多 50 条。恢复会把它和原来的关联一起接回去。</p>
+      <div class="trash-list">${rows}</div>
+    `, list.length ? '<button class="btn danger" id="trashEmpty">清空回收站</button>' : '');
+
+    $('#sheetRoot').onclick = e => {
+      const b = e.target.closest('[data-restore]');
+      if (!b) return;
+      const [kind, id] = b.dataset.restore.split(':');
+      restoreFromTrash(kind, id);
+    };
+    if (list.length) $('#trashEmpty').onclick = () => {
+      trash = [];
+      writeTrash(trash);
+      closeSheet();
+      render();
+      toast('回收站已清空');
+    };
+  }
+
+  function restoreFromTrash(kind, id) {
+    const entry = trash.find(t => t.kind === kind && t.id === id);
+    if (!entry) return toast('这条已经不在回收站了');
+    const list = kind === 'identity' ? state.identities : state.accounts;
+    if (list.some(x => x.id === id)) {
+      // 同步或另一台设备已经把它带回来了，直接从回收站移掉即可
+      trash = trash.filter(t => !(t.kind === kind && t.id === id));
+      writeTrash(trash);
+      closeSheet(); commit();
+      return toast('这条已经在列表里了');
+    }
+    // 清掉墓碑，否则下次同步会把它再次判死
+    delete state.deleted[id];
+    touch(entry.item);
+    entry.item.order = list.length;
+    list.push(entry.item);
+    if (kind === 'identity') {
+      for (const link of entry.links || []) {
+        const acc = state.accounts.find(a => a.id === link.id);
+        if (acc) {
+          acc.identityIds = [...new Set([...(acc.identityIds || []), ...link.ids])];
+          touch(acc);
+        }
+      }
+    }
+    trash = trash.filter(t => !(t.kind === kind && t.id === id));
+    writeTrash(trash);
+    closeSheet(); commit();
+    toast(kind === 'identity' ? '身份已恢复' : '网站已恢复');
+  }
+
 
   async function importDocument(file) {
     if (file.size > MAX_IMPORT) return toast('文件超过 5MB，先拆小一点再导');
@@ -1011,6 +1192,7 @@
     if (a === 'export') exportSheet();
     if (a === 'import') $('#fileInput').click();
     if (a === 'demo') loadDemo();
+    if (a === 'trash') trashSheet();
     if (a === 'about') openSheet('关于账号簿', '<p class="hint">本地优先的账号关系管理工具。数据默认只存在这台设备的浏览器里；导出备份时用你的密码加密，密钥不会保存。清空浏览器数据会一并清掉本地记录，请定期导出备份。</p>');
     if (a === 'wipe') {
       openSheet('清空全部数据', '<p class="hint">这会删除这台设备上的所有身份和网站记录，连同应用锁与同步配置一起清掉，无法撤销。建议先导出备份。</p>', '<button class="btn danger" id="wipeGo">确认清空</button>');
@@ -1055,9 +1237,76 @@
     ui.cat = b.dataset.cat;
     renderSites();
   };
+  $('#siteSort').onclick = e => {
+    const b = e.target.closest('[data-sort]');
+    if (!b) return;
+    ui.sort = b.dataset.sort;
+    renderSites();
+  };
+  // 搜索即时过滤：本地数据全在内存，几十上百条没有必要防抖，反而会显得迟滞
+  const siteQ = $('#siteQ');
+  siteQ.oninput = () => {
+    ui.q = siteQ.value;
+    $('#siteQClear').hidden = !siteQ.value;
+    renderSites();
+  };
+  $('#siteQClear').onclick = () => {
+    siteQ.value = '';
+    ui.q = '';
+    $('#siteQClear').hidden = true;
+    renderSites();
+    siteQ.focus();
+  };
+  // 桌面端按 / 直接跳进搜索框，按 Esc 清空——这是列表类应用的通行手感
+  document.addEventListener('keydown', e => {
+    const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName || '');
+    if (e.key === '/' && !typing && !$('#sheetRoot').firstChild) {
+      e.preventDefault();
+      setTab('sites');
+      siteQ.focus();
+      siteQ.select();
+      return;
+    }
+    if (e.key === 'Escape' && e.target === siteQ) {
+      siteQ.value = '';
+      ui.q = '';
+      $('#siteQClear').hidden = true;
+      renderSites();
+    }
+  });
   $('#addIdentity').onclick = () => identityForm();
   $('#fab').onclick = () => ui.tab === 'wallet' ? identityForm() : accountPicker();
   document.addEventListener('click', e => {
+    const fav = e.target.closest('[data-fav]');
+    if (fav) {
+      const a = state.accounts.find(x => x.id === fav.dataset.fav);
+      if (a) {
+        a.fav = !a.fav;
+        touch(a);
+        commit();
+        toast(a.fav ? '已收藏，会排在列表最前' : '已取消收藏');
+      }
+      return;
+    }
+    // 点域名直达：先确认再跳，列表里误触一下就离开页面会很难受
+    const open = e.target.closest('[data-open]');
+    if (open) {
+      const host = open.dataset.open;
+      const url = 'https://' + host;
+      // 原生壳里不能用 target="_blank"：Capacitor 的 WebView 没有开多窗口支持
+      // （setSupportMultipleWindows 默认 false、也没实现 onCreateWindow），点了直接被吞掉、
+      // shouldOverrideUrlLoading 都不触发。改成当前文档跳转，由它交给系统浏览器。
+      const native = !!window.Capacitor?.isNativePlatform?.();
+      openSheet('打开网站',
+        `<p class="hint">将在${native ? '系统浏览器' : '新标签页'}打开 <b>${esc(host)}</b>。应用锁不影响外部页面，请自行留意。</p>`,
+        `<button class="btn" id="openGo">打开 ${esc(host)}</button>`);
+      $('#openGo').onclick = () => {
+        closeSheet();
+        if (native) location.href = url;
+        else window.open(url, '_blank', 'noopener');
+      };
+      return;
+    }
     const eye = e.target.closest('[data-eye]');
     if (eye) {
       const id = eye.dataset.eye;
@@ -1098,6 +1347,12 @@
 
   // 分组页：折叠状态只放内存，不落 localStorage——它不是数据，重启回默认全展开更好找
   $('#groupList').onclick = e => {
+    if (e.target.closest('[data-tidy-go]')) {
+      ui.cat = TIDY;
+      renderSites();
+      setTab('sites');
+      return;
+    }
     const head = e.target.closest('[data-group]');
     if (!head) return;
     const key = head.dataset.group;

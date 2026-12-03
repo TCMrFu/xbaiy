@@ -39,6 +39,7 @@
         <button data-action="import">导入备份 / 表格 / 文本</button>
         <div class="menu-sep"></div>
         <button data-action="demo">载入示例数据</button>
+        <button data-action="trash">回收站<span id="trashN" class="menu-badge" hidden></span></button>
         <button data-action="wipe" class="danger">清空全部数据</button>
         <div class="menu-sep"></div>
         <button data-action="about">关于</button>
@@ -61,7 +62,15 @@
       </section>
 
       <section class="view" id="view-sites">
+        <div class="searchbar">
+          <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16.5 16.5 4 4"/></svg>
+          <input id="siteQ" type="search" placeholder="搜网站、域名、账号、备注，或某个邮箱" autocomplete="off" spellcheck="false" aria-label="搜索网站与身份">
+          <button id="siteQClear" class="search-clear" hidden aria-label="清空搜索">
+            <svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg>
+          </button>
+        </div>
         <div id="siteFilters" class="filters"></div>
+        <div id="siteSort" class="sorter"></div>
         <div id="siteList" class="site-list"></div>
       </section>
 
@@ -90,6 +99,7 @@
   <script src="sync.js"></script>
   <script src="applock.js"></script>
   <script src="sites.js"></script>
+  <script src="query.js"></script>
   <script src="import-parse.js"></script>
   <script src="app.js"></script>
 </body>
