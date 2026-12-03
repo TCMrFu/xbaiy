@@ -37,13 +37,34 @@ python -m http.server 8765 --bind 127.0.0.1   # 在 ledger/ 目录下执行
 ## 测试
 
 ```bash
+bash tools/test-all.sh              # 六套本地：crypto / sync / transport / lock / crossdevice / gist-cleanup
+bash tools/test-all.sh --online     # 再加 gist-config（真调 GitHub API，需 GH_TOKEN 与 SYNC_PASS）
+```
+
+单跑：
+
+```bash
 node --check app.js && node --check sync.js   # 语法
 node tools/test-crypto.cjs                    # 加解密往返、错密码、独立 PBKDF2 交叉验证
 node tools/test-sync.cjs                      # 时钟覆盖、平局、墓碑、链接清理
 node tools/test-transport.cjs                 # mock fetch：Gist/WebDAV 鉴权、ETag/412/404
 node tools/test-lock.cjs                      # PIN 失败递增延迟、等待期不可绕过、重启后仍生效
 node tools/test-crossdevice.cjs               # 假 Gist：第二台设备采信云端 salt 后才能解开并合并
+python tools/test-gist-cleanup.py             # 假接口：备份/还原分支，含「原本没库时删掉新建的 gist」
+python tools/gist-config.py                   # 真 Gist 端到端；自带备份，跑完把真实库写回原样
 ```
+
+### 提交前自动跑
+
+`core.hooksPath` 指向 `tools/git-hooks`，提交到代码时自动跑六套，失败即中止。
+**新克隆的仓库要先执行一次**，否则钩子静默不生效：
+
+```bash
+git config core.hooksPath ledger/tools/git-hooks
+```
+
+只在改到 `ledger/*.js|css|html` 或 `apk/*.py|js|gradle|xml` 时触发，纯文档和截图的提交直接放行。
+`--online` 那套不进钩子（要令牌、40 秒），需要时手动跑。
 
 断网实测（需先起上面的 http.server，再启动调试浏览器）：
 
