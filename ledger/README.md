@@ -24,6 +24,17 @@ python -m http.server 8765 --bind 127.0.0.1   # 在 ledger/ 目录下执行
 
 加密原语在 `backup-crypto.js`（UMD，可被 Node 直接 require），同步协议在 `sync.js`，锁在 `applock.js`。
 
+## 按身份看
+
+第三个页签「按身份」回答一个具体问题：**这个邮箱/手机号到底注册过哪些站**。
+
+每个身份一张卡，卡里列出关联到它的网站，卡按站点数从多到少排；没挂身份的记录单独一桶，
+用来回头补关联。点卡标题折叠，折叠状态只放内存（`ui.closed`），不落 localStorage——
+它不是数据，重启后全展开更好找。
+
+打码开启时身份名走 `mapNames()` 那套「类型 + 序号」（邮箱 1、邮箱 2），
+否则两个邮箱打出来都是等长圆点，光靠颜色分不清。
+
 ## 导入表格与记事本文档
 
 菜单里的「导入备份 / 表格 / 文本」和直接把文件拖进窗口都走同一个入口，按扩展名分流：
@@ -92,7 +103,8 @@ git config core.hooksPath ledger/tools/git-hooks
 断网实测（需先起上面的 http.server，再启动调试浏览器）：
 
 ```bash
-python tools/offline-check.py                 # 断言 SW 已接管、14 个 shell 资源已缓存、离线可完整渲染
+python tools/offline-check.py                 # 断言 SW 已接管、15 个 shell 资源已缓存、离线可完整渲染
+python tools/group-view-check.py              # 真浏览器：按身份分组、未关联桶、折叠状态在重渲染后保持
 ```
 
 ## 图标
@@ -135,7 +147,7 @@ python tools/make-screenshots.py              # 需调试浏览器（CDP 9222）
 ```
 index.html   结构 + CSP
 styles.css   全部视觉（设计 token 在 :root 与 [data-theme=dark]）
-app.js       数据层、CRUD、卡包、关系图、打码、导入导出、同步面板
+app.js       数据层、CRUD、卡包、按身份分组、关系图、打码、导入导出、同步面板
 import-parse.js 表格/文本解析、归类与关联建议（UMD，Node 可直跑）
 backup-crypto.js / sync.js / applock.js
 sw.js        cache-first shell

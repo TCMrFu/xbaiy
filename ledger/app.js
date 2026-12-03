@@ -86,7 +86,7 @@
     render();
   }
   let masked = localStorage.getItem('ledger.mask') !== '0';
-  const ui = { tab: 'wallet', kind: 'email', cat: '全部', focus: null, active: 0, revealed: new Set() };
+  const ui = { tab: 'wallet', kind: 'email', cat: '全部', focus: null, active: 0, revealed: new Set(), closed: new Set() };
   const shown = (v, id) => (!masked || ui.revealed.has(id)) ? esc(v) : '<span class="masked">' + '•'.repeat(Math.min(14, Math.max(6, String(v ?? '').length))) + '</span>';
 
   function toast(text, undo) {
@@ -144,6 +144,7 @@
     renderKinds();
     renderWallet();
     renderSites();
+    renderGroups();
     renderMap();
   }
   function renderKinds() {
@@ -194,6 +195,61 @@
       </div>`;
     }).join('') : '<div class="empty">这里还没有网站。点右下角的加号添加。</div>';
   }
+  // 按身份分组：一个问题一条答案——这个邮箱/手机号到底注册过哪些站。
+  // 组按站点数从多到少排，空组也留着（说明这个身份还没录任何站点），
+  // 没挂身份的记录单独一桶，方便回头补关联。
+  function renderGroups() {
+    const wrap = $('#groupList');
+    if (!wrap) return;
+    if (!state.identities.length) {
+      wrap.innerHTML = '<div class="empty">还没有身份。先在卡包页添加一个邮箱或手机号，站点才会归到它名下。</div>';
+      return;
+    }
+    const groups = state.identities
+      .map(i => ({ id: i, sites: accountsOf(i.id) }))
+      .sort((a, b) => b.sites.length - a.sites.length || (a.id.order ?? 1e9) - (b.id.order ?? 1e9));
+    const unlinked = state.accounts.filter(a => !(a.identityIds || []).length);
+
+    const siteRow = a => {
+      const p = findPreset(a.name);
+      const color = a.color || p?.[3] || '#8e8eff';
+      return `<div class="site-row" data-id="${a.id}">
+        <div class="site-icon" style="background:${esc(color)}">${esc(a.name.slice(0, 1).toUpperCase())}</div>
+        <div class="site-meta">
+          <div class="site-name">${esc(a.name)}${a.category ? `<span class="tag">${esc(a.category)}</span>` : ''}</div>
+          ${a.handle ? `<div class="site-handle">账号：${shown(a.handle, a.id)}</div>` : ''}
+        </div>
+        <div class="site-actions">
+          <button data-edit-acc="${a.id}" title="编辑"><svg viewBox="0 0 24 24"><path d="m14 5 5 5M4 20l4.5-1 11-11a2 2 0 0 0-3-3l-11 11L4 20Z"/></svg></button>
+        </div>
+      </div>`;
+    };
+
+    const card = (key, dot, name, sites, collapsed) => `
+      <section class="group-card${collapsed ? ' closed' : ''}">
+        <button class="group-head" data-group="${key}" aria-expanded="${collapsed ? 'false' : 'true'}">
+          <span class="group-dot" style="background:${dot}"></span>
+          <span class="group-name">${name}</span>
+          <span class="group-count">${sites.length}</span>
+          <svg class="group-caret" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        <div class="group-body">
+          ${sites.length ? sites.map(siteRow).join('') : '<div class="group-empty">这个身份还没有记录任何网站</div>'}
+        </div>
+      </section>`;
+
+    const nameOf = mapNames();
+    wrap.innerHTML = groups.map(g => {
+      // 打码时所有邮箱都是等长圆点，光靠颜色分不清，借 mapNames 的「类型 + 序号」或标签
+      const nm = masked
+        ? nameOf(g.id)
+        : `<span class="group-kind">${kindName(g.id.type)}</span>${nameOf(g.id)}`;
+      return card('i:' + g.id.id, colorOf(g.id.id), nm, g.sites, ui.closed.has('i:' + g.id.id));
+    }).join('') + (unlinked.length
+      ? card('unlinked', 'var(--sub)', '未关联身份', unlinked, ui.closed.has('unlinked'))
+      : '');
+  }
+
   // 打码后所有身份都是等长圆点，关系图里必须另有办法区分：颜色跟身份走，文字优先用标签。
   // 位置取模保证相邻身份一定不同色；label 为空时退到「类型 + 序号」，序号按同类型内的真实次序算。
   const colorOf = id => 'var(--id-' + (state.identities.findIndex(x => x.id === id) % 8 + 1) + ')';
@@ -907,6 +963,18 @@
     }
   });
   $('#fileInput').onchange = async e => { const f = e.target.files[0]; if (f) await importFile(f); e.target.value = ''; };
+
+  // 分组页：折叠状态只放内存，不落 localStorage——它不是数据，重启回默认全展开更好找
+  $('#groupList').onclick = e => {
+    const head = e.target.closest('[data-group]');
+    if (!head) return;
+    const key = head.dataset.group;
+    ui.closed.has(key) ? ui.closed.delete(key) : ui.closed.add(key);
+    const card = head.closest('.group-card');
+    const closed = ui.closed.has(key);
+    card.classList.toggle('closed', closed);
+    head.setAttribute('aria-expanded', closed ? 'false' : 'true');
+  };
 
   // drag to reorder
   let drag = null;
