@@ -94,6 +94,33 @@ GRADLE_USER_HOME=D:/wbd输出存储/2026-12-02-17-31-57/apk/.gradle
 跑测试要启动调试浏览器：`python <skills>/browser-automation-cdp/scripts/start_chrome.py --temp`。
 注意浏览器进程会随启动它的 shell 一起退出，**启动和测试要放在同一条命令里**。
 
+## 安装到真机：只走这一条
+
+```bash
+adb install -r ledger-1.0.apk
+```
+
+输出 `Performing Streamed Install` 才对——分块流式安装，替换现有包并保留数据。
+
+**不要用 `pm install -r <路径>`。** 2026-12-03 实测：同一个包用 `adb install -r` 装过两次，数据都在；
+换成 `adb shell pm install -r /data/local/tmp/ledger-1.0.apk`，返回 `Success`，但库数据、PIN、
+同步配置全没了（`firstInstallTime` 不变，`am force-stop` 重启后仍是 0 条身份）。
+
+注意 `removePackageDataLI` 这行日志**在两条路径下都会打印**，它只表示旧 code path 被摘掉，
+不代表数据被删。真正的判据是 `Retain data and using new`：
+
+```bash
+adb logcat -d -b system | grep -E "Retain data|removePackageDataLI"
+```
+
+装完核对（`firstInstallTime` 应当与装之前一致）：
+
+```bash
+adb shell dumpsys package com.ledger.accounts | grep -E "firstInstallTime|lastUpdateTime"
+```
+
+但最终判据只有一个：**应用内身份/网站条数还在不在**。任何日志都比不过这一条。
+
 ## 真机验证（一加 8T / Android 11 / 1080×2400）
 
 用 `adb` 装到真机后逐项实测，以下全部通过：
