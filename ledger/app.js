@@ -187,7 +187,8 @@
 
   // ---------- render ----------
   function render() {
-    $('#summary').textContent = `${state.identities.length} 个身份 · ${state.accounts.length} 个网站与 App`;
+    // 软件名下面不再挂「N 个身份 · N 个网站」的总览：那是每次看都要略过的数字，
+    // 而具体数量在分类页签和列表里本来就看得到。留着这块地方给标题本身。
     $('#btnMask').classList.toggle('off', !masked);
     // 菜单里的回收站角标：有东西才显示，数字就是条数
     const badge = $('#trashN');
@@ -490,20 +491,40 @@
   }
 
   // ---------- forms ----------
+  // 标签是给人扫的短标记，用来在同类型身份里一眼分开（主力 / 小号 / 工作…）。
+  // 做成可选项而不是自由输入：同一个意思被写成「主力」「主号」「常用」，
+  // 这个字段就失去分辨作用了。
+  const LABELS = ['主力', '小号', '工作', '生活', '家人', '学校', '游戏', '海淘'];
+
   function identityForm(id) {
     const item = id ? state.identities.find(x => x.id === id) : null;
     const type = item?.type || ui.kind;
+    const labelOf = item?.label || '';
+    // 老数据里可能有自己写的标签，留成一个额外选项，编辑时别把它静默抹掉
+    const labelOpts = LABELS.includes(labelOf) || !labelOf ? LABELS : [labelOf, ...LABELS];
+    let pickedLabel = labelOf;
     openSheet(item ? '编辑身份' : '添加身份', `
       <div class="field"><label>类型</label><select id="fType">${KINDS.map(k => `<option value="${k.id}" ${type === k.id ? 'selected' : ''}>${k.name}</option>`).join('')}</select></div>
       <div class="field"><label>${type === 'phone' ? '手机号' : type === 'email' ? '邮箱地址' : '账号名'}</label><input id="fValue" value="${esc(item?.value || '')}" autocapitalize="off" spellcheck="false"></div>
-      <div class="field"><label>标签</label><input id="fLabel" value="${esc(item?.label || '')}" placeholder="主力、小号、工作…"></div>
+      <div class="field"><label>标签</label>
+        <div class="segmented label-picks" id="fLabelSeg">
+          <button data-label="" class="${pickedLabel ? '' : 'on'}">不设</button>
+          ${labelOpts.map(l => `<button data-label="${esc(l)}" class="${l === pickedLabel ? 'on' : ''}">${esc(l)}</button>`).join('')}
+        </div>
+      </div>
       <div class="field"><label>备注</label><textarea id="fNotes" placeholder="运营商、是否实名、找回方式">${esc(item?.notes || '')}</textarea></div>
       ${item ? '<button class="btn danger" id="fDelete">删除这个身份</button>' : ''}
     `, `<button class="btn" id="fSave">保存</button>`);
+    $('#fLabelSeg').onclick = e => {
+      const b = e.target.closest('[data-label]');
+      if (!b) return;
+      pickedLabel = b.dataset.label;
+      $$('#fLabelSeg button').forEach(x => x.classList.toggle('on', x === b));
+    };
     $('#fSave').onclick = () => {
       const value = $('#fValue').value.trim();
       if (!value) return toast('请填写账号');
-      const data = { type: $('#fType').value, value, label: $('#fLabel').value.trim(), notes: $('#fNotes').value.trim() };
+      const data = { type: $('#fType').value, value, label: pickedLabel, notes: $('#fNotes').value.trim() };
       if (item) { Object.assign(item, data); touch(item); }
       else state.identities.push({ id: uid(), order: state.identities.length, ...data, clock: touch() });
       ui.kind = data.type;

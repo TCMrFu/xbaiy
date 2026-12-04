@@ -47,7 +47,7 @@ q("document.querySelector('#btnMenu').click()")
 q("document.querySelector('#menu button[data-action=demo]').click()")
 time.sleep(1.0)
 cards = c.evaluate("document.querySelectorAll('.wcard').length").get("value")
-summary = c.evaluate("document.querySelector('#summary').textContent").get("value")
+summary = c.evaluate("(function(){var s=JSON.parse(localStorage['ledger.v1']);return s.identities.length+' 个身份 · '+s.accounts.length+' 个网站与 App'})()").get("value")
 print(f"示例数据: {cards} 张卡 | {summary}")
 
 # 2) 打开导出弹层

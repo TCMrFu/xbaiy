@@ -45,12 +45,20 @@ def txt(sel):
 	return c.evaluate(f"(document.querySelector('{sel}')||{{}}).textContent||''").get("value")
 
 
+def summary():
+	# 软件名下面那块总览已经拿掉了，数量直接读落库的数据
+	return c.evaluate(
+		"(function(){var s=JSON.parse(localStorage['ledger.v1']);"
+		"return s.identities.length+' 个身份 · '+s.accounts.length+' 个网站与 App'})()"
+	).get("value")
+
+
 # 1) 先清空，确保不是原有数据在冒充
 q("document.querySelector('#btnMenu').click()")
 q("document.querySelector('#menu button[data-action=wipe]').click()")
 q("document.querySelector('#wipeGo').click()")
 time.sleep(0.8)
-print("清空后:", txt("#summary"), "| 卡片", num(".wcard"))
+print("清空后:", summary(), "| 卡片", num(".wcard"))
 
 # 2) 通过 fileInput 导入
 c.send("DOM.enable")
@@ -71,6 +79,6 @@ c.send("DOM.setFileInputFiles", {"files": [os.path.abspath(backup)], "nodeId": n
 time.sleep(1.2)
 q("document.querySelector('#askP').value='backup123'; document.querySelector('#askOk').click()", 1.5)
 
-print("正确密码后:", txt("#summary"), "| 卡片", num(".wcard"), "| toast:", txt("#toast"))
+print("正确密码后:", summary(), "| 卡片", num(".wcard"), "| toast:", txt("#toast"))
 print()
-print("恢复结果:", "成功" if num(".wcard") >= 4 and "6 个身份" in txt("#summary") else "异常")
+print("恢复结果:", "成功" if num(".wcard") >= 4 and "6 个身份" in summary() else "异常")

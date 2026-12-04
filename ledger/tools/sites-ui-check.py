@@ -53,6 +53,28 @@ def main():
 	q("document.querySelector('#menu button[data-action=wipe]').click()")
 	q("document.querySelector('#wipeGo').click()", 0.8)
 
+	# 顶栏只留软件名，不再挂「N 个身份 · N 个网站」的总览
+	check("顶栏没有总览行", val("!!document.querySelector('#summary')") is False,
+	      val("!!document.querySelector('#summary')"))
+	check("顶栏只剩标题", text(".brand").strip() == "账号簿", text(".brand"))
+
+	# 添加身份的「标签」是可选项，不用手打
+	q("document.querySelector('.tab[data-tab=wallet]').click()", 0.4)
+	q("document.querySelector('#addIdentity').click()", 0.8)
+	check("标签不是输入框", val("!!document.querySelector('#fLabel')") is False,
+	      val("!!document.querySelector('#fLabel')"))
+	labels = val("[...document.querySelectorAll('#fLabelSeg button')].map(b=>b.dataset.label).join(',')")
+	check("标签是可选按钮", labels.startswith(",主力,小号"), labels)
+	check("默认「不设」", val("(document.querySelector('#fLabelSeg .on')||{}).dataset.label") == '',
+	      val("(document.querySelector('#fLabelSeg .on')||{}).dataset.label"))
+	q("document.querySelector('#fLabelSeg [data-label=\"工作\"]').click()", 0.3)
+	check("点一下就能选中", val("(document.querySelector('#fLabelSeg .on')||{}).dataset.label") == "工作",
+	      val("(document.querySelector('#fLabelSeg .on')||{}).dataset.label"))
+	check("标签选项换行铺开，不用横向滑",
+	      val("(function(){var e=document.querySelector('#fLabelSeg');return e.scrollWidth<=e.clientWidth+1})()") is True,
+	      val("(function(){var e=document.querySelector('#fLabelSeg');return e.scrollWidth+'/'+e.clientWidth})()"))
+	q("document.querySelector('#sheetCancel').click()", 0.4)
+
 	# 打开选择器：渲染耗时与条目数。加号在卡包页是「添加身份」，要切到站点页才是选站点
 	q("document.querySelector('.tab[data-tab=sites]').click()", 0.4)
 	q("document.querySelector('#fab').click()", 0.8)
@@ -113,7 +135,10 @@ def main():
 	check("选中后按钮出现计数", "下一步（1）" in text("#pkNext"), text("#pkNext"))
 	q("document.querySelector('#pkNext').click()", 0.6)
 	q("document.querySelector('#aSave').click()", 0.8)
-	check("站点已添加", "1 个网站" in text("#summary"), text("#summary"))
+	# 总览行已移除，数量直接读数据
+	summary = val("(function(){var s=JSON.parse(localStorage['ledger.v1']);"
+	              "return s.identities.length+' 个身份 · '+s.accounts.length+' 个网站与 App'})()")
+	check("站点已添加", "1 个网站" in summary, summary)
 
 	q("document.querySelector('.tab[data-tab=sites]').click()", 0.5)
 	name = val("document.querySelector('#siteList .site-name').innerText")

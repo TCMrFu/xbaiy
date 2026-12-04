@@ -59,6 +59,12 @@ def main():
 	def txt(sel):
 		return val(f"(document.querySelector('{sel}')||{{}}).textContent||''")
 
+	def counts():
+		# 软件名下面那块「N 个身份 · N 个网站」的总览已经拿掉了，
+		# 数量直接从落库的数据里读，断言的文字格式保持不变。
+		return val("(function(){var s=JSON.parse(localStorage['ledger.v1']);"
+		           "return s.identities.length+' 个身份 · '+s.accounts.length+' 个网站与 App'})()")
+
 	def drop_file(path):
 		c.send("DOM.enable")
 		root = c.send("DOM.getDocument", {"depth": -1})["root"]["nodeId"]
@@ -71,7 +77,7 @@ def main():
 	q("document.querySelector('#menu button[data-action=wipe]').click()")
 	q("document.querySelector('#wipeGo').click()")
 	time.sleep(0.7)
-	check("起点为空", "0 个身份" in txt("#summary"), txt("#summary"))
+	check("起点为空", "0 个身份" in counts(), counts())
 
 	# 1) CSV 导入
 	with tempfile.NamedTemporaryFile("w", suffix=".csv", delete=False, encoding="utf-8") as f:
@@ -87,8 +93,8 @@ def main():
 	check("预览里已关联身份", "zhang@qq.com" not in sheet or "li@qq.com" in sheet)
 
 	q("document.querySelector('#impGo').click()", 0.9)
-	check("落库后身份数", "3 个身份" in txt("#summary"), txt("#summary"))
-	check("落库后站点数", "4 个网站" in txt("#summary"), txt("#summary"))
+	check("落库后身份数", "3 个身份" in counts(), counts())
+	check("落库后站点数", "4 个网站" in counts(), counts())
 
 	# 切到站点页看分类标签和关联
 	q("document.querySelector('.tab[data-tab=sites]').click()", 0.5)
@@ -112,12 +118,12 @@ def main():
 	sheet = txt("#sheetRoot")
 	check("txt 也弹出预览", "导入预览" in sheet, sheet[:80].replace("\n", " "))
 	q("document.querySelector('#impGo').click()", 0.9)
-	check("txt 后身份不重复", "3 个身份" in txt("#summary"), txt("#summary"))
+	check("txt 后身份不重复", "3 个身份" in counts(), counts())
 	# 目录里补了「随手记」之后，txt 里的 4 个站（随手记/招商银行/B站/Notion）都能认出来了
-	check("txt 后新增站点", "8 个网站" in txt("#summary"), txt("#summary"))
+	check("txt 后新增站点", "8 个网站" in counts(), counts())
 	# 3) 撤销
 	q("document.querySelector('#undoBtn').click()", 0.8)
-	check("撤销回到 4 个网站", "4 个网站" in txt("#summary"), txt("#summary"))
+	check("撤销回到 4 个网站", "4 个网站" in counts(), counts())
 
 	# 4) 库非空时再导一次同一批：不能把已经在库里的站建成第二条。
 	# 这条覆盖真机上抓到的 bug——表格里只有站名、没有域名时，导入用来比对的 key
@@ -131,8 +137,8 @@ def main():
 	      if(seen[k]) dup.push(a.name); else seen[k]=1;});
 	    return dup})()""")
 	check("重复导入不会建出第二条同站记录", dupes == [], dupes)
-	check("站点总数仍是 4（没有翻倍）", "4 个网站" in txt("#summary"), txt("#summary"))
-	check("身份也没多出来", "3 个身份" in txt("#summary"), txt("#summary"))
+	check("站点总数仍是 4（没有翻倍）", "4 个网站" in counts(), counts())
+	check("身份也没多出来", "3 个身份" in counts(), counts())
 
 	# 5) 表格里写俗称：要归到目录里那个站，落地成正式名称 + 域名 + 目录分类。
 	# 否则用户导入「推特」得到一条叫「推特」的记录，跟目录对不上号，拿不到域名和品牌色。
