@@ -21,6 +21,9 @@
   if (!window.SiteCatalog || !Array.isArray(window.SiteCatalog.PRESETS)) throw new Error('sites.js 没加载');
   const PRESETS = window.SiteCatalog.PRESETS;
   const findPreset = name => PRESETS.find(p => p[0] === name);
+  // 选择器搜索用：名称、域名、别名都算命中。别名的意义就是「用户嘴上怎么叫」——
+  // 找 X 的人会打「推特」，找 YouTube 的人会打「油管」，只搜名称让他以为目录里没有。
+  const presetHaystack = p => (p[0] + ' ' + (p[1] || '') + ' ' + (p[4] || '')).toLowerCase();
   const categories = ['全部', ...window.SiteCatalog.CATEGORIES];
 
   // ---------- state ----------
@@ -508,8 +511,17 @@
     function draw() {
       $('#pkCats').innerHTML = categories.map(c => `<button data-cat="${esc(c)}" class="${cat === c ? 'on' : ''}">${esc(c)}</button>`).join('');
       const q = query.toLowerCase();
-      const list = PRESETS.filter(p => (cat === '全部' || p[2] === cat) && (!q || p[0].toLowerCase().includes(q) || p[1].includes(q)));
-      $('#pkGrid').innerHTML = list.length ? list.map(p => `<button class="pick ${picked.has(p[0]) ? 'on' : ''}" data-pick="${esc(p[0])}"><span class="pdot" style="background:${p[3]}">${esc(p[0].slice(0, 1))}</span><span>${esc(p[0])}</span></button>`).join('') : '<div class="empty">没有匹配的网站</div>';
+      const list = PRESETS.filter(p => (cat === '全部' || p[2] === cat) && (!q || presetHaystack(p).includes(q)));
+      // 只靠别名命中时，在名字底下标出命中的那个别名：搜「推特」出来 X，得让人知道为什么。
+      const aliasHit = p => {
+        if (!q || p[0].toLowerCase().includes(q) || (p[1] || '').toLowerCase().includes(q)) return '';
+        return String(p[4] || '').split(',').map(s => s.trim())
+          .find(a => a && a.toLowerCase().includes(q)) || '';
+      };
+      $('#pkGrid').innerHTML = list.length ? list.map(p => {
+        const ah = aliasHit(p);
+        return `<button class="pick ${picked.has(p[0]) ? 'on' : ''}" data-pick="${esc(p[0])}"><span class="pdot" style="background:${p[3]}">${esc(p[0].slice(0, 1))}</span><span>${esc(p[0])}${ah ? `<em class="pick-alias">${esc(ah)}</em>` : ''}</span></button>`;
+      }).join('') : '<div class="empty">没有匹配的网站</div>';
       $('#pkNext').disabled = !picked.size;
       $('#pkNext').textContent = picked.size ? `下一步（${picked.size}）` : '下一步';
     }

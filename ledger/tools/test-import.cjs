@@ -7,15 +7,19 @@ const assert = require('assert');
 const ImportParse = require('../import-parse.js');
 
 // 与 app.js 的 PRESETS 同结构，测试只用很少几条，够验证「站点表优先于关键词」。
+// 别名（第 5 字段）也照真实数据带上，否则「B站」「推特」这类俗称的用例等于没测。
 const PRESETS = [
-  ['微信', 'weixin.qq.com', '社交', '#07c160'],
-  ['淘宝', 'taobao.com', '购物', '#ff5000'],
-  ['京东', 'jd.com', '购物', '#e1251b'],
-  ['哔哩哔哩', 'bilibili.com', '内容', '#fb7299'],
+  ['微信', 'weixin.qq.com', '社交', '#07c160', 'wechat,vx,wx'],
+  ['淘宝', 'taobao.com', '购物', '#ff5000', '某宝'],
+  ['京东', 'jd.com', '购物', '#e1251b', '某东'],
+  ['哔哩哔哩', 'bilibili.com', '内容', '#fb7299', 'b站,小破站,bilibili'],
   ['招商银行', 'cmbchina.com', '金融', '#c7000b'],
   ['GitHub', 'github.com', '开发', '#24292f'],
   ['Notion', 'notion.so', '效率', '#111111'],
-  ['ChatGPT', 'chatgpt.com', 'AI', '#10a37f']
+  ['ChatGPT', 'chatgpt.com', 'AI', '#10a37f'],
+  ['X', 'x.com', '社交', '#000000', '推特,小蓝鸟,twitter'],
+  ['YouTube', 'youtube.com', '内容', '#ff0000', '油管,yt'],
+  ['Netflix', 'netflix.com', '内容', '#e50914', '奈飞,网飞']
 ];
 
 let pass = 0;
@@ -82,6 +86,30 @@ test('一段话：多个站点 + 邮箱 + 手机，全部关联', () => {
   assert.deepStrictEqual(names, ['京东', '哔哩哔哩', '招商银行', '淘宝'].sort());
   assert.strictEqual(r.identities.length, 2);
   for (const a of r.accounts) assert.strictEqual(a.refs.length, 2, a.name + ' 应同时关联邮箱和手机');
+});
+
+test('表格里的俗称归到目录里的站（推特→X、油管→YouTube）', () => {
+  const csv = ['网站,邮箱', '推特,a@x.com', '油管,b@x.com', '某宝,a@x.com', 'B站,b@x.com'].join(String.fromCharCode(10));
+  const r = ImportParse.build(csv, { filename: 'a.csv', presets: PRESETS });
+  const got = {};
+  for (const a of r.accounts) got[a.name] = a.domain;
+  assert.deepStrictEqual(got, {
+    'X': 'x.com', 'YouTube': 'youtube.com', '淘宝': 'taobao.com', '哔哩哔哩': 'bilibili.com'
+  });
+  // 俗称和正式名同时出现时合并成一条
+  const both = ['网站,邮箱', '推特,a@x.com', 'X,b@x.com'].join(String.fromCharCode(10));
+  const r2 = ImportParse.build(both, { filename: 'b.csv', presets: PRESETS });
+  assert.deepStrictEqual(r2.accounts.map(a => a.name), ['X']);
+  assert.strictEqual(r2.accounts[0].refs.length, 2, '两个身份应都关联上');
+});
+
+test('单字母站名不污染分类（X 不该把 Netflix 变成社交）', () => {
+  // 目录里有 X，早期实现用「名字包含站名」匹配，Netflix/Xbox 都含 x 就被算进社交
+  assert.strictEqual(ImportParse.categorize('Netflix', 'netflix.com', '', PRESETS), '内容');
+  assert.strictEqual(ImportParse.categorize('某不知名的 X 类站点', '', '', PRESETS), '其他');
+  const csv = ['网站,邮箱', 'Netflix,a@x.com', '某不知名站点,b@x.com'].join(String.fromCharCode(10));
+  const r = ImportParse.build(csv, { filename: 'c.csv', presets: PRESETS });
+  assert.deepStrictEqual(r.accounts.map(a => a.category), ['内容', '其他']);
 });
 
 test('多身份分行共现：只关联同一行的身份', () => {

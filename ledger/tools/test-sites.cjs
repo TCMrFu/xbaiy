@@ -13,14 +13,15 @@ let pass = 0;
 const cases = [];
 const test = (name, fn) => cases.push({ name, fn });
 
-test('规模：覆盖到 450 个以上站点', () => {
-  assert.ok(PRESETS.length >= 450, '只有 ' + PRESETS.length + ' 条');
+test('规模：覆盖到 850 个以上站点', () => {
+  assert.ok(PRESETS.length >= 850, '只有 ' + PRESETS.length + ' 条');
 });
 
-test('每条都是四元组，字段类型正确', () => {
+test('每条是四元组或五元组，字段类型正确', () => {
   for (const p of PRESETS) {
-    assert.strictEqual(p.length, 4, p[0] + ' 字段数不对');
-    const [name, domain, cat, color] = p;
+    assert.ok(p.length === 4 || p.length === 5, p[0] + ' 字段数不对：' + p.length);
+    const [name, domain, cat, color, alias] = p;
+    if (p.length === 5) assert.ok(typeof alias === 'string' && alias.trim() !== '', p[0] + ' 第 5 字段是空的，就别写了');
     assert.ok(typeof name === 'string' && name.trim() === name && name.length > 0, '名称非法：' + name);
     assert.ok(typeof domain === 'string', '域名非法：' + name);
     assert.ok(CATEGORIES.includes(cat), '分类不在表内：' + cat + '（' + name + '）');
@@ -55,6 +56,41 @@ test('域名唯一（导入按域名匹配站点）', () => {
   }
 });
 
+test('别名唯一，且不与任何站点名撞车', () => {
+  const names = new Set(PRESETS.map(p => p[0].toLowerCase()));
+  const seen = new Map();
+  for (const [name, , , , alias] of PRESETS) {
+    for (const raw of String(alias || '').split(',')) {
+      const a = raw.trim().toLowerCase();
+      if (!a) continue;
+      assert.ok(!seen.has(a), `别名重复：${a}（${seen.get(a)} 与 ${name}）`);
+      assert.ok(!names.has(a) || a === name.toLowerCase(), `别名和别的站点名撞了：${a}（${name}）`);
+      seen.set(a, name);
+    }
+  }
+});
+
+test('常用俗称都能对上站：推特→X、油管→YouTube、电报→Telegram', () => {
+  const owner = q => {
+    const hit = PRESETS.find(p => String(p[4] || '').split(',').map(s => s.trim().toLowerCase()).includes(q));
+    return hit ? hit[0] : null;
+  };
+  assert.strictEqual(owner('推特'), 'X');
+  assert.strictEqual(owner('油管'), 'YouTube');
+  assert.strictEqual(owner('电报'), 'Telegram');
+  assert.strictEqual(owner('脸书'), 'Facebook');
+  assert.strictEqual(owner('ins'), 'Instagram');
+  assert.strictEqual(owner('b站'), '哔哩哔哩');
+  assert.strictEqual(owner('某宝'), '淘宝');
+});
+
+test('别名能被导入解析用上（表格里写俗称也能认出来）', () => {
+  const text = ['推特 zhang@qq.com', '油管 li@qq.com', '电报 zhang@qq.com'].join(String.fromCharCode(10));
+  const parsed = ImportParse.build(text, { presets: PRESETS });
+  assert.deepStrictEqual(parsed.accounts.map(a => a.name), ['X', 'YouTube', 'Telegram']);
+  assert.deepStrictEqual(parsed.accounts.map(a => a.domain), ['x.com', 'youtube.com', 'telegram.org']);
+});
+
 test('分类都有实际条目，且与 import-parse 的关键词分类表同一套', () => {
   for (const c of CATEGORIES) {
     assert.ok(PRESETS.some(p => p[2] === c), c + ' 分类下一条都没有');
@@ -74,7 +110,12 @@ test('重点站点都在表里（覆盖主流 + AI）', () => {
     'GitHub', '阿里云', 'Figma', 'Steam', 'TapTap',
     'ChatGPT', 'Claude', 'Gemini', 'DeepSeek', 'Kimi', '豆包', '通义千问', '文心一言',
     'Midjourney', 'Cursor', 'Suno', '可灵', '即梦', 'Hugging Face',
-    'YouTube', 'Google', 'Apple', 'Netflix', 'Spotify', 'PayPal', 'Steam'
+    'YouTube', 'Google', 'Apple', 'Netflix', 'Spotify', 'PayPal', 'Steam',
+    'X', 'TikTok', 'Instagram', 'Facebook', 'Telegram', 'WhatsApp', 'Reddit',
+    'Twitch', 'Disney+', 'Prime Video', '亚马逊',
+    'eBay', 'Wikipedia', 'Stripe', 'Robinhood', 'Airbnb', 'Uber', 'Notion',
+    'Slack', 'Zoom', 'Figma', 'Canva', 'Tumblr', 'Patreon', 'OnlyFans',
+    'The New York Times', 'The Guardian', 'BBC', 'Wikipedia'
   ];
   const names = new Set(PRESETS.map(p => p[0]));
   const missing = must.filter(n => !names.has(n));

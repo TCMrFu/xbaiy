@@ -134,6 +134,23 @@ def main():
 	check("站点总数仍是 4（没有翻倍）", "4 个网站" in txt("#summary"), txt("#summary"))
 	check("身份也没多出来", "3 个身份" in txt("#summary"), txt("#summary"))
 
+	# 5) 表格里写俗称：要归到目录里那个站，落地成正式名称 + 域名 + 目录分类。
+	# 否则用户导入「推特」得到一条叫「推特」的记录，跟目录对不上号，拿不到域名和品牌色。
+	with tempfile.NamedTemporaryFile("w", suffix=".csv", delete=False, encoding="utf-8") as f:
+		f.write("网站,邮箱\n推特,zhang@qq.com\n油管,li@qq.com\n某宝,zhang@qq.com\n")
+	alias_csv = f.name
+	drop_file(alias_csv)
+	check("俗称表也出预览", "导入预览" in txt("#sheetRoot"))
+	q("document.querySelector('#impGo').click()", 1.0)
+	landed = val("""(()=>{const s=JSON.parse(localStorage['ledger.v1']);
+	    const got={}; s.accounts.forEach(a=>{got[a.name]=a.domain||'';});
+	    return got})()""")
+	check("推特落地成 X 且带域名", landed.get("X") == "x.com", landed.get("X"))
+	check("油管落地成 YouTube", landed.get("YouTube") == "youtube.com", landed.get("YouTube"))
+	check("某宝落地成淘宝", landed.get("淘宝") == "taobao.com", landed.get("淘宝"))
+	check("没有留下叫「推特」的记录", "推特" not in landed, list(landed))
+	os.unlink(alias_csv)
+
 	for p in (csv_path, txt_path):
 		try:
 			os.unlink(p)

@@ -43,19 +43,37 @@ python -m http.server 8765 --bind 127.0.0.1   # 在 ledger/ 目录下执行
 
 ## 站点目录
 
-`sites.js` 是 615 个主流站点与 AI 服务（15 个分类），纯数据、UMD，Node 可直接 require。
+`sites.js` 是 913 个主流站点与 AI 服务（15 个分类），纯数据、UMD，Node 可直接 require。
 它同时干三件事：选择器的一键列表、筛选页签的分类次序、导入时的归类与配色来源。
 
 | 分类 | 条数 | | 分类 | 条数 |
 |---|---|---|---|---|
-| 社交 | 36 | | 工具 | 34 |
-| 内容 | 61 | | 开发 | 49 |
-| AI | 60 | | 设计 | 19 |
-| 购物 | 39 | | 游戏 | 41 |
-| 金融 | 66 | | 教育 | 30 |
-| 生活 | 52 | | 政务 | 18 |
-| 出行 | 47 | | 海外 | 11 |
-| 效率 | 52 | | | |
+| 社交 | 46 | | 工具 | 54 |
+| 内容 | 100 | | 开发 | 66 |
+| AI | 68 | | 设计 | 31 |
+| 购物 | 69 | | 游戏 | 50 |
+| 金融 | 103 | | 教育 | 45 |
+| 生活 | 84 | | 政务 | 18 |
+| 出行 | 92 | | 海外 | 15 |
+| 效率 | 72 | | | |
+
+### 别名：用户嘴上怎么叫，就写什么
+
+第 5 个字段是别名，逗号分隔，选填。它的存在理由很直接：站点表里叫 `X`，但没人会去搜 `X`——
+都搜「推特」。只按名称匹配的话，用户会以为目录里没有这个站。
+
+```
+['X', 'x.com', '社交', '#000000', '推特,Twitter,小蓝鸟,x.com'],
+```
+
+别名同时喂给两处：选择器的搜索框（靠别名命中时，结果里会把那个别名标出来，免得搜「推特」出来个 X 让人莫名其妙），
+以及导入解析（表格里写「推特」「油管」「某宝」都能认出对应站点）。别名也要唯一，
+`sites.js` 加载时和 `test-sites.cjs` 都会查，两个站抢同一个别名会让导入结果取决于遍历顺序。
+
+这套别名机制是补海外站点时顺手立起来的，因为翻出一个老问题：别名原本在 `import-parse.js` 里
+单独维护一份，其中「推特」指向 `Twitter`、而站点表里叫 `X`，这条别名一条也命中不了；
+`vivo` / `oppo` / `腾讯` 三条指向的站点压根不在表里。也就是说那份别名表一直是半失效的，
+还没测试覆盖。现在别名跟着数据走，有查重，有测试，不会再出现这种「写了但不生效」。
 
 大陆主流 App 是按「能不能用微信/手机号关联登录」这一条补的——这类站点的账号几乎都靠
 微信或手机号，在账号簿里出现频率最高。补进来的分几类：邮箱本体（QQ邮箱、163、126、阿里邮箱，
@@ -70,6 +88,19 @@ python -m http.server 8765 --bind 127.0.0.1   # 在 ledger/ 目录下执行
 同一集团共用一个域名时（猿辅导 / 小猿搜题都走 yuanfudao.com），子品牌那条要留空域名，
 否则导入会被并到母品牌名下。顺手修了一处老错误：`华泰证券` 的域名本来就填成了
 `htsec.com`，那是海通证券的，华泰是 `htsc.com.cn`。
+
+海外站点是第二轮补的，原则同上：按「这东西在不在日常账号清单里」筛，不追求穷举。
+内容一块补得最厚（流媒体 Hulu / Paramount+ / Peacock / Apple TV+ / Crunchyroll，
+音乐 Bandcamp / Tidal / Deezer，新闻 NYT / 卫报 / BBC / 路透 / 彭博 / WSJ / 经济学人，
+创作者变现 Patreon / OnlyFans / Ko-fi），金融补了美国主流银行、券商与加密交易所，
+出行补了欧美航司与酒店集团、租车、比价（Kayak / Skyscanner / Trivago），
+工具补了密码管理器与 VPN（1Password / Bitwarden / NordVPN / ExpressVPN），
+开发补了 Kaggle / Colab / Terraform / Grafana / Hacker News 与几个安全练习平台。
+
+加子域要留神：`docs.google.com`、`music.youtube.com`、`tv.apple.com` 这类既是独立服务、
+又是父站子域。导入按域名匹配时长的键先命中并吃掉文本，短的（`google.com`）会被负向断言
+（前面不能是点）挡住，所以不会一条记录被拆成两条——但这依赖于「键按长度降序」和那条断言，
+改匹配逻辑时得一起看。
 
 批量加站用 `python tools/add-sites.py`（改脚本里的 `NEW` 映射再跑），它按分类段落插到末尾，
 插完由 `test-sites.cjs` 兜住格式和重名重域。
@@ -177,9 +208,12 @@ WebView 没开 `setSupportMultipleWindows`、也没实现 `onCreateWindow`，`ta
 落库后 toast 上有「撤销」。已存在的身份按 `类型:值` 去重，已存在的站点按域名（无域名用名称）
 合并，只补关联、不重复建条目。文件上限 5MB。
 
+表格里的站名会先查站点目录：写「推特」「油管」「某宝」这类俗称，落地成 `X` / `YouTube` / `淘宝`，
+域名和分类一并从目录取。对不上目录的名字（自己起的站名）原样保留。
+
 解析逻辑在 `import-parse.js`（UMD，Node 可直接 require），测试是 `tools/test-import.cjs`
-（12 例），端到端是 `tools/import-doc-check.py`（真浏览器投递 CSV 与 txt，断言预览、归类标签、
-关联、关系图连线、撤销）。
+（14 例），端到端是 `tools/import-doc-check.py`（真浏览器投递 CSV 与 txt，断言预览、归类标签、
+关联、关系图连线、撤销、库非空时重复导入不建第二条、俗称落地成正式站名）。
 
 ## 同步
 
@@ -203,8 +237,8 @@ bash tools/test-all.sh --online     # 再加 gist-config（真调 GitHub API，�
 ```bash
 node --check app.js && node --check sync.js   # 语法
 node tools/test-crypto.cjs                    # 加解密往返、错密码、独立 PBKDF2 交叉验证
-node tools/test-import.cjs                    # 表格/文本解析、归类、关联、去重、异常输入
-node tools/test-sites.cjs                      # 站点目录体检：格式、重名、重域名、分类一致性
+node tools/test-import.cjs                    # 表格/文本解析、归类、关联、去重、俗称、异常输入
+node tools/test-sites.cjs                      # 站点目录体检：格式、重名、重域名、别名唯一、分类一致性
 node tools/test-query.cjs                      # 搜索分词/跨字段命中/高亮转义/四档排序/回收站过期
 node tools/test-sync.cjs                      # 时钟覆盖、平局、墓碑、链接清理
 node tools/test-transport.cjs                 # mock fetch：Gist/WebDAV 鉴权、ETag/412/404
@@ -231,7 +265,7 @@ git config core.hooksPath ledger/tools/git-hooks
 ```bash
 python tools/offline-check.py                 # 断言 SW 已接管、25 个 shell 资源（含字体）已缓存、离线可完整渲染
 python tools/group-view-check.py              # 真浏览器：按身份分组、未关联桶、折叠状态在重渲染后保持
-python tools/sites-ui-check.py                # 真浏览器：选择器渲染 492 条、分类切换、中英域名搜索、选中落地
+python tools/sites-ui-check.py                # 真浏览器：选择器渲染 900+ 条、分类切换、中英域名/俗称搜索、选中落地
 python tools/search-trash-check.py            # 真浏览器：搜索/高亮/收藏置顶/排序/待整理/点域名/回收站进出
 python tools/drag-check.py                    # 真浏览器：鼠标拖动、触摸长按拖动、滑动不误触、按钮上不起拖
 python tools/groups-shared-check.py           # 真浏览器：目录补充、按身份视图共用站点去重、备注示例
@@ -306,7 +340,7 @@ python tools/make-screenshots.py              # 需调试浏览器（CDP 9222）
 
 1. `index.html` 有 CSP meta：`script-src 'self'`。新增脚本必须走外链，内联事件一律不可用。
 2. `style-src` 含 `'unsafe-inline'`，因为关系图连线要在 JS 里拼 `stroke` 等样式。
-3. **改任何 shell 资源都要 bump `sw.js` 的 `CACHE`**（当前 `ledger-v41`），否则已有客户端会一直跑旧代码。
+3. **改任何 shell 资源都要 bump `sw.js` 的 `CACHE`**（当前 `ledger-v44`），否则已有客户端会一直跑旧代码。
 4. 关系图的连线样式写在 `app.js` 模板字符串里，不在 CSS 里；身份配色是 `styles.css` 的 `--id-1..8`，深浅两套都要配。
 5. 令牌、派生密钥不得写入 localStorage / sessionStorage / URL。
 
@@ -316,7 +350,7 @@ python tools/make-screenshots.py              # 需调试浏览器（CDP 9222）
 index.html   结构 + CSP
 styles.css   全部视觉（1.0 token 在 :root 与 [data-theme=dark]；夜光/软糖/酸柠在文件末尾按 data-skin 分块）
 fonts/       皮肤字体（woff2），只在对应皮肤下加载
-sites.js     站点目录：492 个主流站点与 AI 服务，纯数据（UMD，Node 可直跑）
+sites.js     站点目录：913 个主流站点与 AI 服务，含别名，纯数据（UMD，Node 可直跑）
 app.js       数据层、CRUD、卡包、按身份分组、关系图、打码、导入导出、同步面板、回收站
 import-parse.js 表格/文本解析、归类与关联建议（UMD，Node 可直跑）
 query.js     搜索分词/高亮/排序/回收站策略，纯函数（UMD，Node 可直跑）

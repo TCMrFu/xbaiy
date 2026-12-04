@@ -97,13 +97,25 @@
     const n = lower(name);
     const d = lower(domain);
     if (presets) {
+      // 先精确匹配名称，再精确匹配域名，最后才退到包含匹配。
+      // 顺序很重要：目录里有单字母站名（X），一旦先跑包含匹配，
+      // Netflix、Xbox、Xmind 全被算进社交。
+      const exact = presets.find(p => p[2] && lower(p[0]) === n);
+      if (exact) return exact[2];
+      if (d) {
+        let hit = null;
+        for (const p of presets) {
+          const pd = lower(p[1] || '');
+          if (!p[2] || !pd) continue;
+          // 域名取最长匹配：docs.google.com 归 Google Docs 而不是 Google
+          if ((d === pd || d.endsWith('.' + pd)) && (!hit || pd.length > hit.len)) hit = { cat: p[2], len: pd.length };
+        }
+        if (hit) return hit.cat;
+      }
       for (const p of presets) {
-        const [pname, pdomain, pcat] = p;
-        if (!pcat) continue;
-        const pn = lower(pname);
-        const pd = lower(pdomain || '');
-        if (pn && (n === pn || n.includes(pn))) return pcat;
-        if (pd && d && (d === pd || d.endsWith('.' + pd))) return pcat;
+        const pn = lower(p[0]);
+        if (!p[2] || pn.length < 2) continue;
+        if (n.includes(pn)) return p[2];
       }
     }
     const hay = n + ' ' + d;
@@ -184,6 +196,26 @@
 
   const looksLikeHeader = cells => Object.keys(mapHeader(cells)).length >= 1 && !detectKind(cells[0] || '');
 
+  // 站名或域名对上目录里的站点：返回正式名称与域名，对不上返回 null。
+  // 精确匹配，不做包含匹配——「京东」不该吃掉「京东金融」。
+  // 别名（每条第 5 字段）也算：表格里写「推特」「油管」「某宝」都归到 X / YouTube / 淘宝。
+  function resolvePreset(raw, presets) {
+    const k = lower(raw);
+    if (!k) return null;
+    const list = presets || [];
+    const byName = list.find(p => lower(p[0]) === k);
+    if (byName) return { name: byName[0], domain: byName[1] || '' };
+    for (const p of list) {
+      for (const a of String(p[4] || '').split(',')) {
+        if (a.trim() && lower(a) === k) return { name: p[0], domain: p[1] || '' };
+      }
+    }
+    const d = lower(stripScheme(k));
+    const byDomain = list.find(p => p[1] && lower(p[1]) === d);
+    if (byDomain) return { name: byDomain[0], domain: byDomain[1] };
+    return null;
+  }
+
   function tableToRecords(rows, presets) {
     if (!rows.length) return [];
     let map;
@@ -203,7 +235,12 @@
       const notes = at('notes');
 
       const domain = domainOf(domainCell) || domainOf(site);
-      const name = site && !domain ? site : (site || domain);
+      // 表格里常写俗称（「推特」「油管」），要归到目录里那个站，否则建出来的记录跟
+      // 目录对不上号，拿不到域名和品牌色，也就不能按域名跟已有记录合并。
+      const hit = resolvePreset(site, presets) || (domain ? resolvePreset(domain, presets) : null);
+      const finalDomain = domain || (hit ? hit.domain : '');
+      let name = site && !domain ? site : (site || domain);
+      if (hit) name = hit.name;
       if (!name && !email && !phone) continue;
 
       const emails = new Set();
@@ -216,12 +253,12 @@
       EMAIL_RE.lastIndex = 0; PHONE_RE.lastIndex = 0;
 
       records.push({
-        name: name || domain || [...emails][0] || [...phones][0] || '未命名',
-        domain,
+        name: name || finalDomain || [...emails][0] || [...phones][0] || '未命名',
+        domain: finalDomain,
         handle: account || '',
         emails: [...emails].filter(Boolean),
         phones: [...phones].filter(Boolean),
-        category: categorize(name, domain, catCell, presets),
+        category: categorize(name, finalDomain, catCell, presets),
         notes
       });
     }
@@ -230,24 +267,20 @@
 
   // ---------- 记事本文档 ----------
   // 常见口语叫法，站点表里没有的在这里补一层。
-  const ALIASES = {
-    'b站': '哔哩哔哩', '小破站': '哔哩哔哩', 'bilibili': '哔哩哔哩', '哔哩哔哩': '哔哩哔哩',
-    '某宝': '淘宝', '某东': '京东', '蓝厂': 'vivo', '绿厂': 'oppo',
-    'wechat': '微信', 'weixin': '微信', 'vx': '微信', 'wx': '微信',
-    '油管': 'YouTube', 'ins': 'Instagram', 'ig': 'Instagram', 'fb': 'Facebook',
-    '推特': 'Twitter', '小蓝鸟': 'Twitter', '电报': 'Telegram', '飞机': 'Telegram',
-    '网易云': '网易云音乐', '企鹅': '腾讯', '小黄鱼': '闲鱼'
-  };
-
+  // 站点的叫法：名称、域名、别名（sites.js 每条的第 5 个字段）。
+  // 别名原本在两边各维护一份，import-parse 里那份有几条指向不存在的站名
+  // （「推特」指向 Twitter，而站点表里叫 X），一条也命中不了，所以统一放 sites.js。
   function knownSites(presets) {
     const list = [];
-    for (const [name, domain] of presets || []) {
+    for (const p of presets || []) {
+      const name = p[0];
+      const domain = p[1];
       if (name) list.push({ key: lower(name), name, domain: domain || '', isDomain: false });
       if (domain) list.push({ key: lower(stripScheme(domain)), name, domain, isDomain: true });
-    }
-    for (const [alias, target] of Object.entries(ALIASES)) {
-      const hit = (presets || []).find(p => lower(p[0]) === lower(target));
-      if (hit) list.push({ key: alias, name: hit[0], domain: hit[1] || '', isDomain: false });
+      for (const raw of String(p[4] || '').split(',')) {
+        const a = lower(raw);
+        if (a) list.push({ key: a, name, domain: domain || '', isDomain: false });
+      }
     }
     // 长的先匹配，避免「京东」先于「京东金融」这类包含关系错位
     return list.sort((a, b) => b.key.length - a.key.length);
@@ -438,5 +471,5 @@
     };
   }
 
-  return { build, parseTable, categorize, domainOf, detectKind, normValue, knownSites };
+  return { build, parseTable, categorize, domainOf, detectKind, normValue, knownSites, resolvePreset };
 });

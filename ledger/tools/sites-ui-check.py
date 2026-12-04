@@ -45,7 +45,7 @@ def main():
 	# 目录本身
 	total = val("SiteCatalog.PRESETS.length")
 	# 目录会持续增补，这里只卡下界，免得每加一批站点就要改测试
-	check("目录条数 >= 600", total >= 600, total)
+	check("目录条数 >= 900", total >= 900, total)
 	cats = val("SiteCatalog.CATEGORIES.join(',')")
 	check("15 个分类", len(cats.split(",")) == 15, cats)
 
@@ -62,7 +62,7 @@ def main():
 	q("(()=>{const b=document.querySelector('#pkCats button[data-cat=\"AI\"]');b.click()})()", 0.5)
 	elapsed = time.time() - t0
 	ai = val("document.querySelectorAll('#pkGrid .pick').length")
-	check("AI 分类下 60 条", ai == 60, ai)
+	check("AI 分类下 >= 60 条", ai >= 60, ai)
 	check("切分类耗时 < 0.6s", elapsed < 0.6, f"{elapsed:.2f}s")
 
 	tabcats = val("[...document.querySelectorAll('#pkCats button')].map(b=>b.innerText).join(',')")
@@ -75,6 +75,19 @@ def main():
 		q(f"(()=>{{const el=document.querySelector('#pkQ');el.value={kw!r};el.dispatchEvent(new Event('input'))}})()", 0.4)
 		hits = val("[...document.querySelectorAll('#pkGrid .pick')].map(b=>b.dataset.pick).join('|')")
 		check(f"搜索 {kw} 命中 {expect}", expect in hits, hits[:80])
+
+	# 俗称：用户找 X 会打「推特」，找 YouTube 会打「油管」。只搜名称的话他会以为目录里没有。
+	for kw, expect in (("推特", "X"), ("油管", "YouTube"), ("电报", "Telegram"),
+	                   ("脸书", "Facebook"), ("B站", "哔哩哔哩"), ("某宝", "淘宝")):
+		q(f"(()=>{{const el=document.querySelector('#pkQ');el.value={kw!r};el.dispatchEvent(new Event('input'))}})()", 0.4)
+		hits = val("[...document.querySelectorAll('#pkGrid .pick')].map(b=>b.dataset.pick).join('|')")
+		check(f"俗称 {kw} 命中 {expect}", expect in hits, hits[:80])
+
+	# 靠别名命中时要标出是哪个别名，否则搜「推特」出来个 X 让人莫名其妙
+	q("(()=>{const el=document.querySelector('#pkQ');el.value='推特';el.dispatchEvent(new Event('input'))})()", 0.4)
+	alias_note = val("""(()=>{const b=[...document.querySelectorAll('#pkGrid .pick')]
+	    .find(x=>x.dataset.pick==='X'); return b? (b.querySelector('.pick-alias')||{}).innerText || '' : ''})()""")
+	check("结果里标出命中的别名", alias_note == "推特", alias_note)
 
 	# 选一个 AI 站点，走完添加流程
 	q("(()=>{const el=document.querySelector('#pkQ');el.value='Claude';el.dispatchEvent(new Event('input'))})()", 0.4)
