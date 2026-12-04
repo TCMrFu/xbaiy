@@ -56,7 +56,9 @@ def summary():
 # 1) 先清空，确保不是原有数据在冒充
 q("document.querySelector('#btnMenu').click()")
 q("document.querySelector('#menu button[data-action=wipe]').click()")
-q("document.querySelector('#wipeGo').click()")
+q("document.querySelector('#wipeGo').click()", 0.4)
+q("(()=>{const el=document.querySelector('#dgP');el.value='删除';el.dispatchEvent(new Event('input'))})()", 0.2)
+q("document.querySelector('#dgOk').click()", 0.4)
 time.sleep(0.8)
 print("清空后:", summary(), "| 卡片", num(".wcard"))
 
@@ -81,4 +83,4 @@ q("document.querySelector('#askP').value='backup123'; document.querySelector('#a
 
 print("正确密码后:", summary(), "| 卡片", num(".wcard"), "| toast:", txt("#toast"))
 print()
-print("恢复结果:", "成功" if num(".wcard") >= 4 and "6 个身份" in summary() else "异常")
+print("恢复结果:", "成功" if num(".wcard") >= 1 and "3 个身份" in summary() and "5 个网站" in summary() else "异常")

@@ -75,7 +75,9 @@ def main():
 	# 0) 清空，避免原有数据冒充结果
 	q("document.querySelector('#btnMenu').click()")
 	q("document.querySelector('#menu button[data-action=wipe]').click()")
-	q("document.querySelector('#wipeGo').click()")
+	q("document.querySelector('#wipeGo').click()", 0.4)
+	q("(()=>{const el=document.querySelector('#dgP');el.value='删除';el.dispatchEvent(new Event('input'))})()", 0.2)
+	q("document.querySelector('#dgOk').click()", 0.4)
 	time.sleep(0.7)
 	check("起点为空", "0 个身份" in counts(), counts())
 

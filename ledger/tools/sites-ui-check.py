@@ -51,7 +51,9 @@ def main():
 
 	q("document.querySelector('#btnMenu').click()")
 	q("document.querySelector('#menu button[data-action=wipe]').click()")
-	q("document.querySelector('#wipeGo').click()", 0.8)
+	q("document.querySelector('#wipeGo').click()", 0.4)
+	q("(()=>{const el=document.querySelector('#dgP');el.value='删除';el.dispatchEvent(new Event('input'))})()", 0.2)
+	q("document.querySelector('#dgOk').click()", 0.8)
 
 	# 顶栏只留软件名，不再挂「N 个身份 · N 个网站」的总览
 	check("顶栏没有总览行", val("!!document.querySelector('#summary')") is False,

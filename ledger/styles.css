@@ -261,6 +261,11 @@ mark { background: var(--accent-soft); color: var(--accent); border-radius: 3px;
 .sheet-bar { display: flex; align-items: center; justify-content: space-between; padding: 14px 18px; border-bottom: 1px solid var(--line); flex: none; }
 .sheet-bar button { border: 0; background: transparent; color: var(--accent); font-weight: 600; padding: 6px; }
 .sheet-bar button.danger { color: var(--danger); }
+/* 头部右侧那颗按钮（「确认清空」「清空回收站」这类）：上面的 .sheet-bar button
+   把底色设成透明、字色设成主题色，会把 .btn / .btn.danger 的外观盖掉——
+   结果是一颗红底深字的胖药丸，字基本看不见。这里把 .btn 的样子要回来。 */
+#sheetFooter .btn { width: auto; padding: 9px 14px; border-radius: 10px; color: var(--on-accent); }
+#sheetFooter .btn.secondary { color: var(--text); }
 .sheet-bar .t { font-weight: 700; }
 /* 底部多吃一截安全区：手势条/软键盘会压住最后一行说明 */
 .sheet-body { padding: 18px 18px calc(18px + env(safe-area-inset-bottom)); overflow-y: auto; }

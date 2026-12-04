@@ -133,7 +133,9 @@ def main():
 	# ---------- 起点：导入 4 个站 ----------
 	q("document.querySelector('#btnMenu').click()")
 	q("document.querySelector('#menu button[data-action=wipe]').click()")
-	q("document.querySelector('#wipeGo').click()", 0.8)
+	q("document.querySelector('#wipeGo').click()", 0.4)
+	q("(()=>{const el=document.querySelector('#dgP');el.value='删除';el.dispatchEvent(new Event('input'))})()", 0.2)
+	q("document.querySelector('#dgOk').click()", 0.8)
 	with tempfile.NamedTemporaryFile("w", suffix=".csv", delete=False, encoding="utf-8") as f:
 		f.write(CSV)
 	path = f.name

@@ -59,7 +59,9 @@ def main():
 	# 0) 清空 -> 分组页应给出空态提示
 	q("document.querySelector('#btnMenu').click()")
 	q("document.querySelector('#menu button[data-action=wipe]').click()")
-	q("document.querySelector('#wipeGo').click()", 0.7)
+	q("document.querySelector('#wipeGo').click()", 0.4)
+	q("(()=>{const el=document.querySelector('#dgP');el.value='删除';el.dispatchEvent(new Event('input'))})()", 0.2)
+	q("document.querySelector('#dgOk').click()", 0.7)
 	q("document.querySelector('.tab[data-tab=groups]').click()", 0.5)
 	check("空库时有提示", "还没有身份" in text("#groupList"), text("#groupList")[:40])
 

@@ -185,6 +185,43 @@
     });
   }
 
+  // 破坏性操作前的验证：清空回收站、清空全部数据都要过这一关。
+  // 开了应用锁就验 PIN——这才是真的「证明是你」；且必须复用 AppLock 的失败计数，
+  // 否则从这个入口能无限试 PIN，等于把应用锁的等待期绕开了。
+  // 没开锁时没有可验证的秘密，退一步要求手打确认词：挡住连点两下就清库的手滑。
+  // 返回 Promise<boolean>，取消或不通过都是 false。
+  function verifyDanger(hint, word) {
+    return new Promise(resolve => {
+      const usePin = AppLock.configured();
+      let done = false;
+      const finish = v => { if (done) return; done = true; if (pendingAsk === finish) pendingAsk = null; resolve(v === true); };
+      const body = usePin
+        ? `<p class="hint">${esc(hint)}</p>
+           <div class="field"><label>输入应用锁 PIN 确认</label><input id="dgP" type="password" inputmode="numeric" maxlength="8" autocomplete="off"></div>`
+        : `<p class="hint">${esc(hint)}</p>
+           <div class="field"><label>输入「${esc(word)}」确认</label><input id="dgP" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="${esc(word)}"></div>`;
+      openSheet('确认操作', body, `<button class="btn danger" id="dgOk" disabled>${usePin ? '确认' : '确认删除'}</button>`);
+      pendingAsk = finish;
+      const inp = $('#dgP');
+      const ok = $('#dgOk');
+      const sync = () => { ok.disabled = usePin ? !inp.value : inp.value.trim() !== word; };
+      inp.oninput = sync;
+      const submit = async () => {
+        if (ok.disabled) return;
+        if (!usePin) return finish(true), closeSheet();
+        const pin = inp.value;
+        if (await AppLock.verify(pin)) return finish(true), closeSheet();
+        const left = AppLock.waitLeft();
+        inp.value = '';
+        toast(left > 0 ? `PIN 错误，请等待 ${Math.ceil(left / 1000)} 秒` : 'PIN 错误');
+      };
+      ok.onclick = submit;
+      inp.onkeydown = e => { if (e.key === 'Enter') submit(); };
+      $('#sheetCancel').onclick = () => { finish(false); closeSheet(); };
+      setTimeout(() => inp?.focus(), 50);
+    });
+  }
+
   // ---------- render ----------
   function render() {
     // 软件名下面不再挂「N 个身份 · N 个网站」的总览：那是每次看都要略过的数字，
@@ -771,7 +808,12 @@
       const [kind, id] = b.dataset.restore.split(':');
       restoreFromTrash(kind, id);
     };
-    if (list.length) $('#trashEmpty').onclick = () => {
+    if (list.length) $('#trashEmpty').onclick = async () => {
+      const n = LedgerQuery.trashPrune(trash, Date.now()).length;
+      if (!await verifyDanger(`回收站里的 ${n} 条记录会被永久删除，无法从这里撤销。`, '清空')) {
+        trashSheet(); // 取消后回到回收站列表，而不是被扔回主页
+        return;
+      }
       trash = [];
       writeTrash(trash);
       closeSheet();
@@ -1317,9 +1359,17 @@
     if (a === 'trash') trashSheet();
     if (a === 'about') openSheet('关于账号簿', '<p class="hint">本地优先的账号关系管理工具。数据默认只存在这台设备的浏览器里；导出备份时用你的密码加密，密钥不会保存。清空浏览器数据会一并清掉本地记录，请定期导出备份。</p>');
     if (a === 'wipe') {
-      openSheet('清空全部数据', '<p class="hint">这会删除这台设备上的所有身份和网站记录，连同应用锁与同步配置一起清掉，无法撤销。建议先导出备份。</p>', '<button class="btn danger" id="wipeGo">确认清空</button>');
-      $('#wipeGo').onclick = () => {
+      openSheet('清空全部数据', '<p class="hint">这会删除这台设备上的所有身份和网站记录，连同回收站、应用锁与同步配置一起清掉，无法撤销。建议先导出备份。</p>', '<button class="btn danger" id="wipeGo">确认清空</button>');
+      $('#wipeGo').onclick = async () => {
+        const trashN = LedgerQuery.trashPrune(trash, Date.now()).length;
+        const what = `会删除 ${state.identities.length} 个身份、${state.accounts.length} 个网站`
+          + (trashN ? `、回收站里的 ${trashN} 条记录` : '')
+          + '，连同应用锁与同步配置一起清掉，无法撤销。';
+        if (!await verifyDanger(what, '删除')) return;
         state = empty();
+        // 回收站也得一起清：它是明文快照（含账号值与备注），留着等于「清空」了还残留一份旧数据
+        trash = [];
+        writeTrash(trash);
         ui.focus = null;
         ui.revealed.clear();
         pendingImport = null;

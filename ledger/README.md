@@ -201,6 +201,12 @@ python -m http.server 8765 --bind 127.0.0.1   # 在 ledger/ 目录下执行
 自动清，菜单里有角标显示条数。恢复时清掉墓碑、把站点重新挂回原来的身份，如果同步
 已经把同 id 的条目带回来，就不重复插入。
 
+两个不可逆的入口——「清空回收站」和「清空全部数据」——都要过一道 `verifyDanger()`：
+开了应用锁就验 PIN（**走 `AppLock.verify`，和锁屏共用失败计数与等待期**，否则从这里
+能无限试 PIN，等于把锁的惩罚绕开了）；没开锁就没有可验证的秘密，退一步要求手打确认词
+（「清空」/「删除」），词不对按钮不可点。清空全部数据会连回收站一起清掉——它是明文快照，
+留着等于「清空」了还残留一份旧记录。
+
 「待整理」是个开关式页签，只在真有东西挂着时出现：筛出没关联身份的站点。按身份页顶部
 还是一条摘要（几个站没关联、几个身份还没站点），点「去整理」直接跳到筛好的站点页。
 
@@ -290,7 +296,7 @@ git config core.hooksPath ledger/tools/git-hooks
 python tools/offline-check.py                 # 断言 SW 已接管、25 个 shell 资源（含字体）已缓存、离线可完整渲染
 python tools/group-view-check.py              # 真浏览器：按身份分组、未关联桶、折叠状态在重渲染后保持
 python tools/sites-ui-check.py                # 真浏览器：选择器渲染 900+ 条、分类切换、中英域名/俗称搜索、选中落地
-python tools/search-trash-check.py            # 真浏览器：搜索/高亮/收藏置顶/排序/待整理/点域名/回收站进出
+python tools/search-trash-check.py            # 真浏览器：搜索/高亮/收藏置顶/排序/待整理/点域名/回收站进出/两个清空入口的二次验证
 python tools/drag-check.py                    # 真浏览器：鼠标拖动、触摸长按拖动、滑动不误触、按钮上不起拖
 python tools/groups-shared-check.py           # 真浏览器：目录补充、按身份视图共用站点去重、备注示例
 ```
@@ -313,6 +319,7 @@ $ADB forward tcp:9333 localabstract:webview_devtools_remote_<pid>
 ```bash
 python tools/device-check.py        # 布局、触控尺寸、搜索、点域名走系统浏览器
 python tools/device-drag.py         # 真手势拖动（系统级输入注入）
+python ../apk/device-danger-verify.py  # 两个清空入口的二次验证：确认词/PIN 校验、取消不动数据、开锁后要 PIN
 ```
 
 **这套脚本验出来的、桌面端发现不了的问题**（都已修）：

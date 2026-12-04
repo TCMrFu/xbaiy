@@ -63,10 +63,20 @@ def main():
 	def search(kw):
 		q("(()=>{const el=document.querySelector('#siteQ');el.value=%r;el.dispatchEvent(new Event('input'))})()" % kw, 0.4)
 
+	# 清空全部数据要先过验证：只点「确认清空」不该有任何效果
+	q("document.querySelector('#btnMenu').click()")
+	q("document.querySelector('#menu button[data-action=wipe]').click()")
+	q("document.querySelector('#wipeGo').click()", 0.5)
+	check("清库要先验证", "确认操作" in text("#sheetRoot"), text("#sheetRoot")[:40].replace("\n", " "))
+	check("没输确认词时按钮不可点", val("document.querySelector('#dgOk').disabled") is True)
+	q("document.querySelector('#sheetCancel').click()", 0.4)
+
 	# 起点：清空 + 导入
 	q("document.querySelector('#btnMenu').click()")
 	q("document.querySelector('#menu button[data-action=wipe]').click()")
-	q("document.querySelector('#wipeGo').click()", 0.8)
+	q("document.querySelector('#wipeGo').click()", 0.4)
+	q("(()=>{const el=document.querySelector('#dgP');el.value='删除';el.dispatchEvent(new Event('input'))})()", 0.2)
+	q("document.querySelector('#dgOk').click()", 0.8)
 	with tempfile.NamedTemporaryFile("w", suffix=".csv", delete=False, encoding="utf-8") as f:
 		f.write(CSV)
 	path = f.name
@@ -165,6 +175,61 @@ def main():
 	q("document.querySelector('#btnMenu').click()", 0.3)
 	check("恢复后角标消失", val("document.querySelector('#menu button[data-action=trash]').innerText.replace(/\\s+/g,'')") == "回收站",
 	      val("document.querySelector('#menu button[data-action=trash]').innerText"))
+
+	# 清空回收站同样要验证：取消不该动数据，输错词按钮也不亮
+	q("(()=>{const r=[...document.querySelectorAll('#siteList .site-row')].find(x=>x.innerText.includes('Notion'));r.querySelector('[data-edit-acc]').click()})()", 0.6)
+	q("document.querySelector('#aDelete').click()", 0.9)
+	q("document.querySelector('#btnMenu').click()", 0.3)
+	q("document.querySelector('#menu button[data-action=trash]').click()", 0.6)
+	q("document.querySelector('#trashEmpty').click()", 0.5)
+	check("清空回收站要先验证", "确认操作" in text("#sheetRoot"), text("#sheetRoot")[:40].replace("\n", " "))
+	check("确认词不对时按钮不可点",
+	      val("(()=>{const el=document.querySelector('#dgP');el.value='清';el.dispatchEvent(new Event('input'));return document.querySelector('#dgOk').disabled})()") is True)
+	q("document.querySelector('#sheetCancel').click()", 0.6)
+	check("取消后回到回收站且内容还在", "Notion" in text("#sheetRoot"), text("#sheetRoot")[:60].replace("\n", " "))
+	q("document.querySelector('#trashEmpty').click()", 0.5)
+	q("(()=>{const el=document.querySelector('#dgP');el.value='清空';el.dispatchEvent(new Event('input'))})()", 0.2)
+	check("输对确认词后按钮可点", val("document.querySelector('#dgOk').disabled") is False)
+	q("document.querySelector('#dgOk').click()", 0.9)
+	check("清空后落库为空", val("JSON.parse(localStorage.getItem('ledger.trash')||'[]').length") == 0,
+	      val("localStorage.getItem('ledger.trash')"))
+	check("清空后面板收起", val("document.querySelector('#sheetRoot').children.length") == 0)
+	q("document.querySelector('#btnMenu').click()", 0.3)
+	check("清空后角标消失", val("(document.querySelector('#trashN')||{}).hidden") is True)
+	q("document.body.click()", 0.3)
+	check("清空回收站不影响站点", val("document.querySelectorAll('#siteList .site-row').length") == 3,
+	      val("document.querySelectorAll('#siteList .site-row').length"))
+
+	# 开了应用锁就验 PIN：词谁都会打，PIN 才是「证明是你」。且必须走 AppLock.verify，
+	# 这样失败计数与等待期跟锁屏共用，不能从这个入口白试。
+	# 先往回收站里塞一条，好验证「清空全部数据」会把回收站一起清掉。
+	q("(()=>{const r=[...document.querySelectorAll('#siteList .site-row')].find(x=>x.innerText.includes('GitHub'));r.querySelector('[data-edit-acc]').click()})()", 0.6)
+	q("document.querySelector('#aDelete').click()", 0.9)
+	check("回收站里先有 1 条", val("JSON.parse(localStorage.getItem('ledger.trash')||'[]').length") == 1,
+	      val("localStorage.getItem('ledger.trash')"))
+	q("document.querySelector('#btnMenu').click()", 0.3)
+	q("document.querySelector('#menu button[data-action=lock]').click()", 0.5)
+	q("(()=>{document.querySelector('#lockP1').value='2468';document.querySelector('#lockP2').value='2468'})()", 0.2)
+	q("document.querySelector('#lockSet').click()", 1.4)
+	check("应用锁已开启", val("!!JSON.parse(localStorage.getItem('ledger.lock')||'null')") is True)
+	q("document.querySelector('#btnMenu').click()", 0.3)
+	q("document.querySelector('#menu button[data-action=wipe]').click()", 0.5)
+	q("document.querySelector('#wipeGo').click()", 0.6)
+	check("开锁后要的是 PIN", val("document.querySelector('#dgP').type") == "password",
+	      val("(document.querySelector('#dgP')||{}).type"))
+	check("提示里点名 PIN", "PIN" in text("#sheetRoot"), text("#sheetRoot")[:50].replace("\n", " "))
+	q("(()=>{const el=document.querySelector('#dgP');el.value='0000';el.dispatchEvent(new Event('input'))})()", 0.2)
+	q("document.querySelector('#dgOk').click()", 1.2)
+	check("PIN 错时不清库", val("document.querySelectorAll('#siteList .site-row').length") == 2,
+	      val("document.querySelectorAll('#siteList .site-row').length"))
+	check("PIN 错后面板留着", "确认操作" in text("#sheetRoot"))
+	q("(()=>{const el=document.querySelector('#dgP');el.value='2468';el.dispatchEvent(new Event('input'))})()", 0.2)
+	q("document.querySelector('#dgOk').click()", 1.6)
+	check("PIN 对了才清库", val("document.querySelectorAll('#siteList .site-row').length") == 0,
+	      val("document.querySelectorAll('#siteList .site-row').length"))
+	check("清库时一并解掉应用锁", val("localStorage.getItem('ledger.lock')") is None)
+	check("清库时把回收站也清掉", val("JSON.parse(localStorage.getItem('ledger.trash')||'[]').length") == 0,
+	      val("localStorage.getItem('ledger.trash')"))
 
 	try:
 		os.unlink(path)
