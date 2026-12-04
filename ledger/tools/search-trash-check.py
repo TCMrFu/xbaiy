@@ -209,9 +209,36 @@ def main():
 	      val("localStorage.getItem('ledger.trash')"))
 	q("document.querySelector('#btnMenu').click()", 0.3)
 	q("document.querySelector('#menu button[data-action=lock]').click()", 0.5)
-	q("(()=>{document.querySelector('#lockP1').value='2468';document.querySelector('#lockP2').value='2468'})()", 0.2)
+	q("(()=>{document.querySelector('#lockP1').value='246896';document.querySelector('#lockP2').value='246896'})()", 0.2)
 	q("document.querySelector('#lockSet').click()", 1.4)
 	check("应用锁已开启", val("!!JSON.parse(localStorage.getItem('ledger.lock')||'null')") is True)
+	# 回收站里是账号值和备注的原样快照，开锁之后必须跟主账本一样变成密文
+	traw = val("localStorage.getItem('ledger.trash')||''")
+	check("开启应用锁后回收站变密文", "ledgerEncrypted" in traw and "github.com" not in traw, traw[:60])
+	check("主账本也变密文", "ledgerEncrypted" in (val("localStorage.getItem('ledger.v1')") or ""),
+	      (val("localStorage.getItem('ledger.v1')") or "")[:40])
+
+	# 关锁：顺序是「先写明文、成功了再摘锁」。反过来会在 setItem 失败时把加密信封
+	# 留在盘上，下次启动当明文解析 → 空库。这里验正常路径能全身而退。
+	q("document.querySelector('#btnMenu').click()", 0.3)
+	q("document.querySelector('#menu button[data-action=lock]').click()", 0.6)
+	q("document.querySelector('#lockOff').click()", 0.5)
+	q("(()=>{document.querySelector('#offPin').value='246896'})()", 0.2)
+	q("document.querySelector('#offGo').click()", 1.6)
+	sraw = val("localStorage.getItem('ledger.v1')||''")
+	check("关锁后账本回到明文", "ledgerEncrypted" not in sraw and "identities" in sraw, sraw[:50])
+	check("关锁后数据没丢", val("document.querySelectorAll('#siteList .site-row').length") == 2,
+	      val("document.querySelectorAll('#siteList .site-row').length"))
+	ttraw = val("localStorage.getItem('ledger.trash')||''")
+	check("关锁后回收站回到明文", "ledgerEncrypted" not in ttraw, ttraw[:50])
+	check("关锁后回收站条目还在", val("JSON.parse(localStorage.getItem('ledger.trash')||'[]').length") == 1, ttraw[:60])
+
+	# 再开一次锁，验「清空全部数据」在开锁状态下的验证流程
+	q("document.querySelector('#btnMenu').click()", 0.3)
+	q("document.querySelector('#menu button[data-action=lock]').click()", 0.5)
+	q("(()=>{document.querySelector('#lockP1').value='246896';document.querySelector('#lockP2').value='246896'})()", 0.2)
+	q("document.querySelector('#lockSet').click()", 1.6)
+	check("二次开启应用锁", val("!!JSON.parse(localStorage.getItem('ledger.lock')||'null')") is True)
 	q("document.querySelector('#btnMenu').click()", 0.3)
 	q("document.querySelector('#menu button[data-action=wipe]').click()", 0.5)
 	q("document.querySelector('#wipeGo').click()", 0.6)
@@ -223,7 +250,7 @@ def main():
 	check("PIN 错时不清库", val("document.querySelectorAll('#siteList .site-row').length") == 2,
 	      val("document.querySelectorAll('#siteList .site-row').length"))
 	check("PIN 错后面板留着", "确认操作" in text("#sheetRoot"))
-	q("(()=>{const el=document.querySelector('#dgP');el.value='2468';el.dispatchEvent(new Event('input'))})()", 0.2)
+	q("(()=>{const el=document.querySelector('#dgP');el.value='246896';el.dispatchEvent(new Event('input'))})()", 0.2)
 	q("document.querySelector('#dgOk').click()", 1.6)
 	check("PIN 对了才清库", val("document.querySelectorAll('#siteList .site-row').length") == 0,
 	      val("document.querySelectorAll('#siteList .site-row').length"))

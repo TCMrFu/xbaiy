@@ -7,11 +7,16 @@
 
 | 文件 | 说明 |
 |---|---|
-| `dist/ledger-1.1-20261203.apk` | 已签名的 release 包，4.5 MB（四套风格 + 应用锁加密账本） |
-| `dist/ledger-1.0.apk` | 上一版 1.0 的 release 包，3.0 MB |
+| `dist/ledger-1.5-20261204.apk` | 最新 release 包，4.5 MB（清空操作二次验证、回收站加密、FLAG_SECURE） |
+| `dist/ledger-1.1-20261203.apk` | 1.1 的 release 包，4.5 MB（四套风格 + 应用锁加密账本） |
+| `dist/ledger-1.0.apk` | 1.0 的 release 包，3.0 MB |
 | `android/app/build/outputs/apk/release/app-release.apk` | 构建原始输出 |
 
-包名 `com.ledger.accounts`，版本 1.1 (versionCode 2)，minSdk 23（Android 6.0），targetSdk 35。
+包名 `com.ledger.accounts`，版本 1.5 (versionCode 6)，minSdk 23（Android 6.0），targetSdk 35。
+
+`MainActivity` 里设了 `FLAG_SECURE`：系统最近任务的缩略图和截屏都拿不到界面内容。
+调试时 `adb exec-out screencap` 只会得到一张全黑图，这是预期行为——要看界面内容只能走
+CDP 读 DOM。
 
 ## 重新构建
 

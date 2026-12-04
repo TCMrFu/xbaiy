@@ -79,6 +79,7 @@
       if (!isValidState(data)) throw new Error('format');
       storeKey = key; storeSalt = salt; storeIter = iter;
       state = normalize(data);
+      await loadTrash(); // 回收站用同一把密钥，解锁后才能读
       return;
     }
     state = isValidState(parsed) ? normalize(parsed) : empty();
@@ -86,6 +87,7 @@
     storeIter = BackupCrypto.ITER;
     storeKey = await deriveStoreKey(pin, storeSalt, storeIter);
     await persistNow();
+    await loadTrash(); // 盘上的旧明文回收站会在这里就地迁移成密文
   }
 
   // Logical clock: every local mutation gets a monotonic counter. Sync merges by this,
@@ -102,23 +104,55 @@
     return p;
   }
 
+  // 关锁专用：直接把明文落盘，不走 persistNow 里「有没有锁」的判断。
+  // 存在的意义是让调用方能控制顺序——先把明文写成功，再摘锁。
+  function writePlainSync() {
+    localStorage.setItem(KEY, JSON.stringify(state));
+  }
   // ---------- 回收站 ----------
   // 只存本机，不进同步 state：它是防手滑的安全网，不需要跨设备，也不该把墓碑撑大。
   // 删身份/站点时整条快照进来，30 天或攒够 50 条自动清。
+  // 里面是账号值和备注的原样快照，所以它跟主账本一样属于敏感数据：开了应用锁就
+  // 用同一把密钥加密，且解锁之前不读进内存（否则锁屏挡不住内存里的明文）。
   const TRASH_KEY = 'ledger.trash';
-  function readTrash() {
+  let trash = [];
+  async function writeTrash(list) {
+    const pruned = LedgerQuery.trashPrune(list, Date.now());
+    if (!storeKey || !storeSalt) {
+      localStorage.setItem(TRASH_KEY, JSON.stringify(pruned));
+      return;
+    }
+    const env = await BackupCrypto.encryptWithKey(JSON.stringify(pruned), storeKey, storeSalt, storeIter);
+    localStorage.setItem(TRASH_KEY, env);
+  }
+  // 调用点大多是同步逻辑（删条目、清空），写入失败不该打断它们
+  function saveTrash() {
+    writeTrash(trash).catch(() => { /* 满盘或存储不可用就算了 */ });
+  }
+  // 关锁时用：即使 storeKey 还在，也强制按明文写（摘锁之后就没有密钥了）
+  function writeTrashPlain() {
+    localStorage.setItem(TRASH_KEY, JSON.stringify(LedgerQuery.trashPrune(trash, Date.now())));
+  }
+  // 解锁之后才调：锁着的时候即使盘上是明文旧格式也不读。
+  async function loadTrash() {
+    const raw = localStorage.getItem(TRASH_KEY);
+    if (!raw) { trash = []; return; }
     try {
-      const list = JSON.parse(localStorage.getItem(TRASH_KEY) || '[]');
-      return LedgerQuery.trashPrune(list, Date.now());
-    } catch { return []; }
+      const parsed = JSON.parse(raw);
+      if (BackupCrypto.isEnvelope(parsed)) {
+        if (!storeKey) { trash = []; return; }
+        const text = await BackupCrypto.decryptWithKey(raw, storeKey);
+        trash = LedgerQuery.trashPrune(JSON.parse(text), Date.now());
+        return;
+      }
+      // 老版本留下的明文回收站：读出来按当前状态重写一遍，等于就地迁移
+      trash = LedgerQuery.trashPrune(Array.isArray(parsed) ? parsed : [], Date.now());
+      if (storeKey) saveTrash();
+    } catch { trash = []; }
   }
-  function writeTrash(list) {
-    try { localStorage.setItem(TRASH_KEY, JSON.stringify(LedgerQuery.trashPrune(list, Date.now()))); } catch { /* 满盘就算了 */ }
-  }
-  let trash = readTrash();
   function pushTrash(entry) {
     trash = LedgerQuery.trashPush(trash, entry, Date.now());
-    writeTrash(trash);
+    saveTrash();
   }
   let masked = localStorage.getItem('ledger.mask') !== '0';
   const ui = {
@@ -584,7 +618,7 @@
         delete state.deleted[id];
         touch(item);
         trash = trash.filter(x => !(x.kind === 'identity' && x.id === id));
-        writeTrash(trash);
+        saveTrash();
         commit();
       });
     };
@@ -710,7 +744,7 @@
         delete state.deleted[existing.id];
         touch(existing);
         trash = trash.filter(x => !(x.kind === 'account' && x.id === existing.id));
-        writeTrash(trash);
+        saveTrash();
         commit();
       });
     };
@@ -780,7 +814,7 @@
   function trashSheet() {
     const list = LedgerQuery.trashPrune(trash, Date.now());
     trash = list;
-    writeTrash(list);
+    saveTrash();
     const rows = list.length ? list.map(t => {
       const isId = t.kind === 'identity';
       const name = isId ? `${kindName(t.item.type)} ${t.item.value}` : t.item.name;
@@ -815,7 +849,7 @@
         return;
       }
       trash = [];
-      writeTrash(trash);
+      saveTrash();
       closeSheet();
       render();
       toast('回收站已清空');
@@ -829,7 +863,7 @@
     if (list.some(x => x.id === id)) {
       // 同步或另一台设备已经把它带回来了，直接从回收站移掉即可
       trash = trash.filter(t => !(t.kind === kind && t.id === id));
-      writeTrash(trash);
+      saveTrash();
       closeSheet(); commit();
       return toast('这条已经在列表里了');
     }
@@ -848,7 +882,7 @@
       }
     }
     trash = trash.filter(t => !(t.kind === kind && t.id === id));
-    writeTrash(trash);
+    saveTrash();
     closeSheet(); commit();
     toast(kind === 'identity' ? '身份已恢复' : '网站已恢复');
   }
@@ -1229,6 +1263,7 @@
     if (!AppLock.configured()) return;
     locked = true;
     state = empty();
+    trash = []; // 回收站的明文快照同样不能留在内存里
     storeKey = null;
     storeSalt = null;
     ui.revealed.clear();
@@ -1244,7 +1279,7 @@
     if (!conf) {
       openSheet('设置应用锁', `
         <p class="hint">PIN 用 PBKDF2 加盐哈希保存，不存明文。开启后本地账本用这个 PIN 加密存放；切到后台、锁屏或点「立即锁定」时，内存与界面里的明文会清空，回来要重新输入 PIN。</p>
-        <div class="field"><label>PIN（4-8 位数字）</label><input id="lockP1" type="password" inputmode="numeric" maxlength="8"></div>
+        <div class="field"><label>PIN（6-8 位数字）</label><input id="lockP1" type="password" inputmode="numeric" maxlength="8"></div>
         <div class="field"><label>再输一次</label><input id="lockP2" type="password" inputmode="numeric" maxlength="8"></div>
       `, '<button class="btn" id="lockSet">开启</button>');
       $('#lockSet').onclick = async () => {
@@ -1256,6 +1291,7 @@
           storeIter = BackupCrypto.ITER;
           storeKey = await deriveStoreKey(p1, storeSalt, storeIter);
           await persistNow();
+          saveTrash(); // 回收站跟着加密，明文那份不能留在盘上
           closeSheet();
           toast('应用锁已开启，账本已加密存放');
         } catch (e) {
@@ -1280,8 +1316,19 @@
           const left = AppLock.waitLeft();
           return toast(left > 0 ? `PIN 错误，请等待 ${Math.ceil(left / 1000)} 秒` : 'PIN 错误');
         }
+        // 顺序必须是「先写明文、成功了再摘锁」。反过来——先 disable 再写——一旦
+        // setItem 抛错（配额满、存储被禁用）或进程正好被杀，盘上留下的就是加密信封；
+        // 而下次启动时因为已经没有锁标记，会把它当明文解析，必然失败 → 空库。
+        // 数据其实还在盘上，但界面上没了，用户再一开锁就用新 salt 覆盖，彻底救不回。
+        try {
+          writePlainSync();
+          // 回收站同理：摘锁之后就没有密钥了，必须先按明文写一遍，
+          // 否则它会留在盘上变成一份没有密钥可解的密文。
+          writeTrashPlain();
+        } catch (e) {
+          return toast('关闭失败：存储不可用，应用锁保持开启');
+        }
         AppLock.disable();
-        await persistNow(); // 已经没有锁了，把内存里的 state 以明文写回
         storeKey = null; storeSalt = null;
         closeSheet(); toast('应用锁已关闭');
       };
@@ -1367,9 +1414,9 @@
           + '，连同应用锁与同步配置一起清掉，无法撤销。';
         if (!await verifyDanger(what, '删除')) return;
         state = empty();
-        // 回收站也得一起清：它是明文快照（含账号值与备注），留着等于「清空」了还残留一份旧数据
+        // 回收站也得一起清：它是账号值与备注的原样快照，留着等于「清空」了还残留一份旧数据
         trash = [];
-        writeTrash(trash);
+        try { localStorage.removeItem(TRASH_KEY); } catch { /* 存储不可用就算了 */ }
         ui.focus = null;
         ui.revealed.clear();
         pendingImport = null;
@@ -1719,7 +1766,7 @@
     if (document.hidden && AppLock.configured() && !locked) lockNow();
   });
   if (AppLock.configured()) lockNow();
-  else render();
+  else loadTrash().then(render); // 没开锁时回收站是明文，可以直接读；读失败也会回 []
 
   // ---------- Android 返回键 ----------
   // 由浅到深逐层退：锁屏（最小化，不许一按就退出绕过）→ 弹层 → 菜单 → 关系图聚焦 → 回首页 → 退出。
