@@ -79,9 +79,14 @@ def main():
 	q("document.querySelector('.tab[data-tab=sites]').click()", 0.5)
 	check("导入 4 个站点", val("document.querySelectorAll('#siteList .site-row').length") == 4, names())
 
-	# 分类页签带计数
+	# 分类页签带计数。分类栏默认只露常用几个，「购物」「开发」多半在「更多」里，
+	# 所以先展开再查计数——计数本身对每个分类都要准，不管它是露着还是折着。
+	chips = val("[...document.querySelectorAll('#siteFilters button')].map(b=>b.innerText.replace(/\\s+/g,'')).join(',')")
+	check("默认栏里能看到常用分类的计数", "全部4" in chips, chips)
+	q("document.querySelector('#siteFilters [data-more]').click()", 0.5)
 	chips = val("[...document.querySelectorAll('#siteFilters button')].map(b=>b.innerText.replace(/\\s+/g,'')).join(',')")
 	check("页签带计数", "全部4" in chips and "购物2" in chips and "开发1" in chips, chips)
+	q("document.querySelector('#siteFilters [data-more]').click()", 0.5)
 
 	# 搜索：名称 / 域名 / 邮箱 / 多词 / 无结果
 	search("github")

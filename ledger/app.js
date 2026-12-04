@@ -238,6 +238,31 @@
     try { const v = localStorage.getItem(SORT_KEY); return v && SORT_LABEL[v] ? v : 'recent'; } catch { return 'recent'; }
   })();
 
+  // 分类栏只露几个常用的，其余收进「更多」。15 个分类一字排开，常用的反而要横向滚去找。
+  // 「全部」固定占第一格、不参与钉选，所以默认露出的 4 个是：全部 + 下面这三个。
+  const ALL_CATS = categories.slice(1);
+  const PINS_KEY = 'ledger.catPins';
+  const DEFAULT_PINS = ['社交', 'AI', '购物'];
+  const readPins = () => {
+    try {
+      const raw = JSON.parse(localStorage.getItem(PINS_KEY) || 'null');
+      // 目录改了分类名之后，存下来的旧值要能自愈，否则会钉出一个不存在的分类
+      const valid = Array.isArray(raw) ? raw.filter(c => ALL_CATS.includes(c)) : [];
+      if (valid.length) return valid;
+    } catch { /* 存坏了就当没设过 */ }
+    return DEFAULT_PINS.slice();
+  };
+  let catPins = readPins();
+  let catMoreOpen = false;   // 「更多」是否展开，纯界面状态，不持久化
+
+  // 分类栏分两段：固定露出的 + 折叠的。
+  // 当前选中的分类若被折叠了，也得留在可见处，否则用户看不出自己在哪一格。
+  function splitCats(active) {
+    const shown = ['全部', ...catPins.filter(c => c !== '全部')];
+    if (active !== TIDY && ALL_CATS.includes(active) && !shown.includes(active)) shown.push(active);
+    return { shown, folded: ALL_CATS.filter(c => !shown.includes(c)) };
+  }
+
   function siteRows(list, terms) {
     if (!list.length) return '';
     return list.map(a => {
@@ -294,13 +319,21 @@
     // 页签带计数：分类多的时候，先知道哪一格有东西再点，少点几次空页
     const tally = {};
     for (const a of state.accounts) tally[a.category] = (tally[a.category] || 0) + 1;
-    const chips = categories.map(c => {
-      const n = c === '全部' ? state.accounts.length : (tally[c] || 0);
-      return `<button data-cat="${esc(c)}" class="${ui.cat === c ? 'on' : ''}">${esc(c)}<span class="chip-n">${n}</span></button>`;
-    });
+    const nOf = c => (c === '全部' ? state.accounts.length : (tally[c] || 0));
+    const chip = (c, cls = '') => `<button data-cat="${esc(c)}" class="${ui.cat === c ? 'on' : ''}${cls}">${esc(c)}<span class="chip-n">${nOf(c)}</span></button>`;
+
+    const { shown, folded } = splitCats(ui.cat);
+    const chips = shown.map(c => chip(c));
+    if (folded.length) {
+      chips.push(`<button data-more="1" class="more-chip ${catMoreOpen ? 'on' : ''}">${catMoreOpen ? '收起' : '更多'}<span class="chip-n">${folded.length}</span></button>`);
+      if (catMoreOpen) chips.push(...folded.map(c => chip(c, ' is-folded')));
+    }
     // 待整理只在真有东西挂着时出现，否则这个页签永远是 0，白占地方
     if (unlinked.length) chips.push(`<button data-cat="${TIDY}" class="tidy-chip ${ui.cat === TIDY ? 'on' : ''}">待整理<span class="chip-n">${unlinked.length}</span></button>`);
+    if (catMoreOpen) chips.push('<button data-pin-edit="1" class="pin-edit">改常用</button>');
     $('#siteFilters').innerHTML = chips.join('');
+    // 展开时换行，把 15 个分类一次摆出来；收起时仍是一行
+    $('#siteFilters').classList.toggle('expanded', catMoreOpen);
 
     $('#siteSort').innerHTML = Object.entries(SORT_LABEL).map(([k, label]) =>
       `<button data-sort="${k}" class="${ui.sort === k ? 'on' : ''}">${label}</button>`).join('');
@@ -508,8 +541,18 @@
       <div class="filters" id="pkCats"></div>
       <div class="picks" id="pkGrid"></div>
     `, '<button class="btn" id="pkNext" disabled>下一步</button>');
+    let pkMore = false;
     function draw() {
-      $('#pkCats').innerHTML = categories.map(c => `<button data-cat="${esc(c)}" class="${cat === c ? 'on' : ''}">${esc(c)}</button>`).join('');
+      // 跟站点页同一套：常用几个 + 更多。分类栏在弹层里，展开也不占额外地方。
+      const { shown, folded } = splitCats(cat);
+      const cats = shown.map(c => `<button data-cat="${esc(c)}" class="${cat === c ? 'on' : ''}">${esc(c)}</button>`);
+      if (folded.length) {
+        cats.push(`<button data-pkmore="1" class="more-chip ${pkMore ? 'on' : ''}">${pkMore ? '收起' : '更多'}</button>`);
+        if (pkMore) cats.push(...folded.map(c => `<button data-cat="${esc(c)}" class="is-folded ${cat === c ? 'on' : ''}">${esc(c)}</button>`));
+      }
+      $('#pkCats').innerHTML = cats.join('');
+      // 展开时换行，跟站点页的分类栏保持一致
+      $('#pkCats').classList.toggle('expanded', pkMore);
       const q = query.toLowerCase();
       const list = PRESETS.filter(p => (cat === '全部' || p[2] === cat) && (!q || presetHaystack(p).includes(q)));
       // 只靠别名命中时，在名字底下标出命中的那个别名：搜「推特」出来 X，得让人知道为什么。
@@ -526,7 +569,14 @@
       $('#pkNext').textContent = picked.size ? `下一步（${picked.size}）` : '下一步';
     }
     $('#pkQ').oninput = e => { query = e.target.value.trim(); draw(); };
-    $('#pkCats').onclick = e => { const b = e.target.closest('[data-cat]'); if (b) { cat = b.dataset.cat; draw(); } };
+    $('#pkCats').onclick = e => {
+      if (e.target.closest('[data-pkmore]')) { pkMore = !pkMore; draw(); return; }
+      const b = e.target.closest('[data-cat]');
+      if (!b) return;
+      cat = b.dataset.cat;
+      if (b.classList.contains('is-folded')) pkMore = false;
+      draw();
+    };
     $('#pkGrid').onclick = e => {
       const b = e.target.closest('[data-pick]');
       if (!b) return;
@@ -1282,10 +1332,42 @@
     renderKinds(); renderWallet();
     $('#wallet').scrollLeft = 0;
   };
+  // 改常用：选几个钉在分类栏前面。目录里 15 个分类，每个人常用的就那三四个。
+  function editPins() {
+    const chosen = new Set(catPins);
+    openSheet('常用分类', `
+      <p class="hint">选几个常用的钉在分类栏前面，其余收进「更多」。「全部」固定在第一格，不占这里的名额。</p>
+      <div class="picks" id="pinGrid">
+        ${ALL_CATS.map(c => `<button class="pick ${chosen.has(c) ? 'on' : ''}" data-pin="${esc(c)}"><span>${esc(c)}</span></button>`).join('')}
+      </div>
+    `, '<button class="btn" id="pinGo">保存</button>');
+    $('#pinGrid').onclick = e => {
+      const b = e.target.closest('[data-pin]');
+      if (!b) return;
+      const c = b.dataset.pin;
+      if (chosen.has(c)) chosen.delete(c); else chosen.add(c);
+      b.classList.toggle('on', chosen.has(c));
+    };
+    $('#pinGo').onclick = () => {
+      if (!chosen.size) { toast('至少留一个常用分类'); return; }
+      // 按目录次序排，而不是点击次序——否则每次改完位置都在跳
+      catPins = ALL_CATS.filter(c => chosen.has(c));
+      try { localStorage.setItem(PINS_KEY, JSON.stringify(catPins)); } catch { /* 存不下就只是这次生效 */ }
+      catMoreOpen = false;
+      closeSheet();
+      renderSites();
+      toast('常用分类已更新');
+    };
+  }
+
   $('#siteFilters').onclick = e => {
+    if (e.target.closest('[data-more]')) { catMoreOpen = !catMoreOpen; renderSites(); return; }
+    if (e.target.closest('[data-pin-edit]')) { editPins(); return; }
     const b = e.target.closest('[data-cat]');
     if (!b) return;
     ui.cat = b.dataset.cat;
+    // 从「更多」里选的，选完就收起来，省得分类栏一直占着两行
+    if (b.classList.contains('is-folded')) catMoreOpen = false;
     renderSites();
   };
   $('#siteSort').onclick = e => {

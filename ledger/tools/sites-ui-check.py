@@ -65,9 +65,27 @@ def main():
 	check("AI 分类下 >= 60 条", ai >= 60, ai)
 	check("切分类耗时 < 0.6s", elapsed < 0.6, f"{elapsed:.2f}s")
 
-	tabcats = val("[...document.querySelectorAll('#pkCats button')].map(b=>b.innerText).join(',')")
-	check("页签含全部与 15 类", tabcats.startswith("全部,社交,内容"),
-	      tabcats[:40])
+	# 分类栏默认只露常用的几个（全部 + 钉住的分类），其余收进「更多」。
+	# 15 个分类一字排开时，常用的反而要横向滚着找。
+	def pk_bar():
+		return val("[...document.querySelectorAll('#pkCats button')].map(b=>b.dataset.cat||b.dataset.pkmore||'?').join(',')")
+
+	bar = pk_bar()
+	check("分类栏默认 4 个分类 + 更多", bar == "全部,社交,AI,购物,1", bar)
+	q("document.querySelector('#pkCats [data-pkmore]').click()", 0.5)
+	full = pk_bar()
+	check("展开后 15 类都在", len([x for x in full.split(',') if x != '1']) == 16, full)
+	check("展开后没漏分类", full.split(',')[1] == '社交' and full.endswith('海外'), full[:40])
+	check("折叠项 12 个", val("document.querySelectorAll('#pkCats .is-folded').length") == 12,
+	      val("document.querySelectorAll('#pkCats .is-folded').length"))
+	# 从「更多」里选一个，选完自动收起，但选中的那个要留在可见处
+	q("document.querySelector('#pkCats button[data-cat=\"开发\"]').click()", 0.5)
+	after = pk_bar()
+	check("选折叠分类后自动收起", '1' in after.split(','), after)
+	check("选中的分类留在栏里", '开发' in after.split(','), after)
+	check("选中的分类是选中态",
+	      val("document.querySelector('#pkCats button[data-cat=\"开发\"]').className") == 'on',
+	      val("document.querySelector('#pkCats button[data-cat=\"开发\"]').className"))
 
 	# 搜索：中文名、英文名、域名三种都要命中。先把分类切回全部，否则会搜在 AI 分类之内
 	q("(()=>{const b=document.querySelector('#pkCats button[data-cat=\"全部\"]');b.click()})()", 0.4)
@@ -105,11 +123,56 @@ def main():
 	check("分类来自目录", cat == "AI", cat)
 	check("配色来自目录", "217, 119, 87" in color or "d97757" in color.lower(), color)
 
-	# 分类筛选页签数量 = 16（全部 + 15）；「待整理」是额外开关，不算分类，单独计
-	chips = val("document.querySelectorAll('#siteFilters button:not(.tidy-chip)').length")
-	check("筛选页签 16 个", chips == 16, chips)
+	# 分类筛选页签默认只露 4 个（全部 + 社交/AI/购物）+「更多」；
+	# 「待整理」是额外开关，不算分类，单独计
+	chips = val("[...document.querySelectorAll('#siteFilters button:not(.tidy-chip)')].map(b=>b.dataset.cat||b.dataset.more||'?').join(',')")
+	check("筛选栏默认 4 个分类 + 更多", chips == "全部,社交,AI,购物,1", chips)
+	q("document.querySelector('#siteFilters [data-more]').click()", 0.5)
+	# 展开后 15 个分类都要能点到；当前选中的分类若本来被折叠，会额外留在前面
+	# （splitCats 的行为），所以数量不写死，只校验覆盖完整
+	expanded = val("[...document.querySelectorAll('#siteFilters button[data-cat]')].map(b=>b.dataset.cat).join(',')")
+	missing = [c for c in val("SiteCatalog.CATEGORIES") if c not in expanded.split(',')]
+	check("展开后 15 个分类都能点到", missing == [], missing)
+	check("展开后出现「改常用」", val("!!document.querySelector('#siteFilters [data-pin-edit]')") is True,
+	      val("!!document.querySelector('#siteFilters [data-pin-edit]')"))
+	# 展开就该一次看全：换行，而不是让人继续横向滑
+	check("展开后换行显示", 'expanded' in (val("document.querySelector('#siteFilters').className") or ''),
+	      val("document.querySelector('#siteFilters').className"))
+	check("展开后不需要横向滚动",
+	      val("(function(){var e=document.querySelector('#siteFilters');return e.scrollWidth<=e.clientWidth+1})()") is True,
+	      val("(function(){var e=document.querySelector('#siteFilters');return e.scrollWidth+'/'+e.clientWidth})()"))
+	# 收起时也必须一屏放得下 4 个分类 + 更多，否则「更多」会被挤出屏幕
+	q("document.querySelector('#siteFilters [data-more]').click()", 0.5)
+	check("收起后不横向溢出",
+	      val("(function(){var e=document.querySelector('#siteFilters');return e.scrollWidth<=e.clientWidth+1})()") is True,
+	      val("(function(){var e=document.querySelector('#siteFilters');return e.scrollWidth+'/'+e.clientWidth})()"))
+	q("document.querySelector('#siteFilters [data-more]').click()", 0.5)
+	q("document.querySelector('#siteFilters [data-more]').click()", 0.5)
 	tidy = val("(()=>{const b=document.querySelector('#siteFilters .tidy-chip');return b?b.innerText.replace(/\s+/g,''):''})()")
 	check("待整理页签只在有未关联站点时出现", tidy == '' or tidy.startswith('待整理'), tidy)
+
+	# 改常用：把「金融」钉上去、把「社交」撤下来，栏里应该跟着变，并且存得住
+	q("document.querySelector('#siteFilters [data-more]').click()", 0.4)
+	q("document.querySelector('#siteFilters [data-pin-edit]').click()", 0.6)
+	check("改常用面板打开", "常用分类" in text("#sheetRoot"), text("#sheetRoot")[:40])
+	q("document.querySelector('#pinGrid [data-pin=\"金融\"]').click()", 0.3)
+	q("document.querySelector('#pinGrid [data-pin=\"社交\"]').click()", 0.3)
+	q("document.querySelector('#pinGo').click()", 0.8)
+	pinned = val("""[...document.querySelectorAll('#siteFilters button')]
+	    .map(b=>b.dataset.cat||'').filter(x=>x && x!=='__tidy').join(',')""")
+	check("钉住的分类出现在栏里", "金融" in pinned.split(','), pinned)
+	check("撤下的分类收进更多", "社交" not in pinned.split(','), pinned)
+	check("偏好写进了 localStorage",
+	      val("localStorage.getItem('ledger.catPins')") == '["AI","购物","金融"]',
+	      val("localStorage.getItem('ledger.catPins')"))
+	# 撤掉这个偏好，别影响后面的用例，也别把测试环境的状态带到下一次
+	q("localStorage.removeItem('ledger.catPins')", 0.2)
+	q("location.reload()", 2.5)
+	# 「待整理」也用 data-cat（值是 __tidy），不算分类，这里排除掉
+	restored = val("""[...document.querySelectorAll('#siteFilters button')]
+	    .map(b=>b.dataset.cat||b.dataset.more||'')
+	    .filter(x=>x && x!=='__tidy').join(',')""")
+	check("清掉偏好后回到默认 4 个", restored == "全部,社交,AI,购物,1", restored)
 
 	print()
 	print("全部通过" if fail == 0 else f"{fail} 项未通过")
