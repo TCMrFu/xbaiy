@@ -47,7 +47,7 @@ def main():
     )
 
     # 记住在线时的页面文本，离线后对比
-    out["onlineSummary"] = ev(c, "document.querySelector('#summary').textContent")
+    out["onlineSummary"] = ev(c, "(function(){var s=JSON.parse(localStorage['ledger.v1']);return s.identities.length+' 个身份 · '+s.accounts.length+' 个网站与 App'})()")
 
     c.send("Network.enable")
     c.send("Network.emulateNetworkConditions", {
@@ -70,7 +70,7 @@ def main():
     out["readyState"] = ready
     out["navigatorOnline"] = ev(c, "navigator.onLine")
     out["pageTitle"] = ev(c, "document.title")
-    out["offlineSummary"] = ev(c, "document.querySelector('#summary') && document.querySelector('#summary').textContent")
+    out["offlineSummary"] = ev(c, "(function(){var s=JSON.parse(localStorage['ledger.v1']);return s.identities.length+' 个身份 · '+s.accounts.length+' 个网站与 App'})()")
     out["offlineCards"] = ev(c, "document.querySelectorAll('.wcard').length")
     out["stylesApplied"] = ev(c, "getComputedStyle(document.querySelector('.topbar')).position")
     out["iconStatus"] = ev(c, "fetch('./icon-192.png').then(r => r.status).catch(e => 'ERR:' + e.message)", await_promise=True)

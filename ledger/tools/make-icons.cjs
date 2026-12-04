@@ -60,8 +60,21 @@ const sdRoundRect = (x, y, cx, cy, hw, hh, r) => {
 };
 
 const BG = [0x5b, 0x5b, 0xd6];
+const BG_TOP = [0x6e, 0x6b, 0xf2];
+const BG_BOT = [0x4a, 0x42, 0xc8];
 const FG = [0xff, 0xff, 0xff];
-const STROKE = 1.75; // 3.5 的一半
+const STROKE = 1.7; // 3.4 的一半，与 icon.svg 的 stroke-width 对应
+
+// 背景是垂直渐变：纯色在深色壁纸和浅色壁纸上都显平，顶部提亮一点才有体积。
+// 前景层（自适应图标）用不到它，直接在下面提前返回。
+const bgAt = y => {
+  const t = Math.min(1, Math.max(0, y / 64));
+  return [
+    Math.round(BG_TOP[0] + (BG_BOT[0] - BG_TOP[0]) * t),
+    Math.round(BG_TOP[1] + (BG_BOT[1] - BG_TOP[1]) * t),
+    Math.round(BG_TOP[2] + (BG_BOT[2] - BG_TOP[2]) * t),
+  ];
+};
 
 // 返回该点的不透明度/颜色 [r,g,b,a]，a ∈ [0,1]
 const shade = (x, y, opts) => {
@@ -69,10 +82,11 @@ const shade = (x, y, opts) => {
   const ax = (x - 32) / opts.artScale + 32;
   const ay = (y - 32) / opts.artScale + 32;
 
-  const card = Math.abs(sdRoundRect(ax, ay, 32, 32, 17, 13, 5)) <= STROKE;
-  const stripe = Math.abs(ay - 27) <= STROKE && ax >= 15 - STROKE && ax <= 49 + STROKE;
-  const dot = Math.hypot(ax - 22, ay - 36) <= 3;
-  const fg = card || stripe || dot;
+  const card = Math.abs(sdRoundRect(ax, ay, 32, 32.5, 18, 12, 4.5)) <= STROKE;
+  const stripe = Math.abs(ay - 27.2) <= STROKE && ax >= 14 - STROKE && ax <= 50 + STROKE;
+  // 芯片是实心填充（SD 负值在内部），比圆点更像一张卡
+  const chip = sdRoundRect(ax, ay, 21.6, 37.4, 2.3, 1.7, 0.7) <= 0;
+  const fg = card || stripe || chip;
 
   // 自适应图标的前景层：只要白色图案，底色交给系统合成
   if (opts.foreground) return fg ? [FG[0], FG[1], FG[2], 1] : [0, 0, 0, 0];
@@ -82,10 +96,12 @@ const shade = (x, y, opts) => {
     ? (Math.hypot(x - 32, y - 32) <= 32 ? 1 : 0)
     : opts.bleed
       ? 1
-      : sdRoundRect(x, y, 32, 32, 32, 32, 16) <= 0 ? 1 : 0;
+      : sdRoundRect(x, y, 32, 32, 32, 32, 15) <= 0 ? 1 : 0;
   if (bgA === 0) return [0, 0, 0, 0];
 
-  return fg ? [FG[0], FG[1], FG[2], bgA] : [BG[0], BG[1], BG[2], bgA];
+  if (fg) return [FG[0], FG[1], FG[2], bgA];
+  const bg = bgAt(y);
+  return [bg[0], bg[1], bg[2], bgA];
 };
 
 const renderRGBA = (size, opts = {}) => {

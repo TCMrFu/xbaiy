@@ -150,7 +150,7 @@ def snapshot(c):
     return ev(c, """
       ({
         toast: (document.querySelector('#toast') || {}).textContent || '',
-        summary: (document.querySelector('#summary') || {}).textContent || '',
+        summary: (function(){var s=JSON.parse(localStorage['ledger.v1']);return s.identities.length+' 个身份 · '+s.accounts.length+' 个网站与 App'})(),
         cards: document.querySelectorAll('.wcard').length,
         conf: JSON.parse(localStorage.getItem('ledger.sync') || 'null'),
         sheetOpen: !!(document.querySelector('#sheetRoot') || {}).firstChild,

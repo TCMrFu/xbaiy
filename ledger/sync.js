@@ -121,13 +121,28 @@
     if (r.status === 401) throw new Error('令牌无效或已过期');
     if (!r.ok) throw new Error('写入 gist 失败（' + r.status + '）');
   }
+  // GitHub 的 Gist 列表分页在 Link 头里（rel="next"）。只拉第一页会漏掉
+  // 第 100 条以后的旧文件，进而重复新建。只跟随 api.github.com 的下一页。
+  function nextLink(link) {
+    if (!link) return null;
+    const m = /<([^>]+)>\s*;\s*rel="next"/.exec(link);
+    if (!m) return null;
+    try {
+      const u = new URL(m[1]);
+      return u.origin === 'https://api.github.com' ? u.href : null;
+    } catch { return null; }
+  }
   async function findGist(conf) {
-    const r = await fetch('https://api.github.com/gists?per_page=100', { headers: headers(conf), cache: 'no-store' });
-    if (!r.ok) throw new Error('列出 gist 失败（' + r.status + '）');
-    const list = await r.json();
-    const g = list.find(x => x.files && x.files[FILE]);
-    if (!g) return null;
-    return { id: g.id, files: Object.keys(g.files) };
+    let url = 'https://api.github.com/gists?per_page=100';
+    for (let page = 0; url && page < 50; page++) {
+      const r = await fetch(url, { headers: headers(conf), cache: 'no-store' });
+      if (!r.ok) throw new Error('列出 gist 失败（' + r.status + '）');
+      const list = await r.json();
+      const g = list.find(x => x.files && x.files[FILE]);
+      if (g) return { id: g.id, files: Object.keys(g.files) };
+      url = nextLink(r.headers?.get?.('Link'));
+    }
+    return null;
   }
   async function createGist(conf, content) {
     const r = await fetch('https://api.github.com/gists', {

@@ -30,7 +30,6 @@ def q(js):
 	c.evaluate(js)
 	time.sleep(0.45)
 
-
 c = CDPClient()
 c.ensure_page()
 try:
@@ -42,12 +41,21 @@ except Exception as e:
 c.navigate(BASE + "/index.html", timeout=30)
 time.sleep(1.2)
 
+# 0) 先清空。示例数据是「保留非示例数据再追加」，库里原有条目会一起进备份，
+# 导出结果的条数就随上一条用例的残留而变，导入端没法断言。
+q("document.querySelector('#btnMenu').click()")
+q("document.querySelector('#menu button[data-action=wipe]').click()")
+q("document.querySelector('#wipeGo').click()")
+q("(()=>{const el=document.querySelector('#dgP');el.value='删除';el.dispatchEvent(new Event('input'))})()")
+q("document.querySelector('#dgOk').click()")
+time.sleep(0.6)
+
 # 1) 载入示例数据
 q("document.querySelector('#btnMenu').click()")
 q("document.querySelector('#menu button[data-action=demo]').click()")
 time.sleep(1.0)
 cards = c.evaluate("document.querySelectorAll('.wcard').length").get("value")
-summary = c.evaluate("document.querySelector('#summary').textContent").get("value")
+summary = c.evaluate("(function(){var s=JSON.parse(localStorage['ledger.v1']);return s.identities.length+' 个身份 · '+s.accounts.length+' 个网站与 App'})()").get("value")
 print(f"示例数据: {cards} 张卡 | {summary}")
 
 # 2) 打开导出弹层
