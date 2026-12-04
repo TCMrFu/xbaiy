@@ -42,7 +42,8 @@ def main():
 	c.navigate(BASE + "/index.html", timeout=30)
 	time.sleep(1.2)
 	c.evaluate("localStorage.removeItem('ledger.mask');localStorage.removeItem('ledger.lock');"
-	           "localStorage.removeItem('ledger.lock.fail');localStorage.removeItem('ledger.trash')")
+	           "localStorage.removeItem('ledger.lock.fail');localStorage.removeItem('ledger.trash');"
+	           "localStorage.removeItem('ledger.sort')")  # 排序是显示偏好，留着会串到下一条用例
 	c.navigate(BASE + "/index.html", timeout=30)
 	time.sleep(1.2)
 
@@ -101,7 +102,7 @@ def main():
 
 	# 收藏置顶
 	sortbar = val("[...document.querySelectorAll('#siteSort button')].map(b=>b.innerText).join(',')")
-	check("排序条三种", sortbar == "最近更新,名称,分类", sortbar)
+	check("排序条四档（含自定义）", sortbar == "最近更新,名称,分类,自定义", sortbar)
 	q("document.querySelector('#siteSort button[data-sort=name]').click()", 0.5)
 	first_before = names().split("|")[0]
 	q("(()=>{const b=[...document.querySelectorAll('#siteList .fav-btn')].find(x=>x.closest('.site-row').innerText.includes('淘宝'));b.click()})()", 0.6)

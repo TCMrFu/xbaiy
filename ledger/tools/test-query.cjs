@@ -123,6 +123,29 @@ test('按分类排序，同分类内按名称', () => {
   assert.deepStrictEqual(sorted.map(a => a.category), ['购物', '购物', '效率']);
   assert.deepStrictEqual(sorted.map(a => a.name), ['京东', '淘宝', 'Notion']);
 });
+test('自定义排序按 order，收藏也不置顶', () => {
+  const list = [
+    { id: 'a', name: '淘宝', order: 2 },
+    { id: 'b', name: '京东', order: 0, fav: true },
+    { id: 'c', name: 'GitHub', order: 1 },
+  ];
+  assert.deepStrictEqual(Q.sortAccounts(list, 'manual').map(a => a.id), ['b', 'c', 'a']);
+});
+test('自定义排序里没有 order 的沉到末尾，彼此保持插入顺序', () => {
+  const list = [
+    { id: 'a', name: 'A' },
+    { id: 'b', name: 'B', order: 5 },
+    { id: 'c', name: 'C' },
+  ];
+  assert.deepStrictEqual(Q.sortAccounts(list, 'manual').map(a => a.id), ['b', 'a', 'c']);
+});
+test('自定义排序同样不改原数组', () => {
+  const list = [{ id: 'a', order: 1 }, { id: 'b', order: 0 }];
+  const before = list.map(x => x.id);
+  Q.sortAccounts(list, 'manual');
+  assert.deepStrictEqual(list.map(x => x.id), before);
+});
+
 test('未知排序键退回最近更新，不抛错', () => {
   assert.doesNotThrow(() => Q.sortAccounts(state().accounts, 'nope'));
 });

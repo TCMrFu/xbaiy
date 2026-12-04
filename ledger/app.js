@@ -206,7 +206,7 @@
   function renderWallet() {
     const list = state.identities.filter(i => i.type === ui.kind).sort((a, b) => (a.order ?? 1e9) - (b.order ?? 1e9));
     $('#wallet').innerHTML = list.length ? list.map(i => `
-      <div class="wcard ${esc(i.type)}${i.value.length > 20 ? ' dense' : ''}" data-id="${i.id}" draggable="true">
+      <div class="wcard ${esc(i.type)}${i.value.length > 20 ? ' dense' : ''}" data-id="${i.id}">
         ${i.type === 'phone' ? '<div class="sim-chip" aria-hidden="true"></div>' : ''}
         <div class="card-top"><span>${kindName(i.type)}</span><span class="card-kind">${esc(i.label || '未命名')}</span></div>
         <div><div class="card-value">${shown(i.value, i.id)}</div><div class="card-label">${esc(i.notes || '')}</div></div>
@@ -228,7 +228,12 @@
   }
   // 搜索在站点页顶部。分词 AND、命中高亮、跨身份（搜邮箱能带出它注册过的站）。
   // 分类筛选与搜索是叠加关系：先按分类筛，再在结果里搜。
-  const SORT_LABEL = { recent: '最近更新', name: '名称', category: '分类' };
+  const SORT_LABEL = { recent: '最近更新', name: '名称', category: '分类', manual: '自定义' };
+  // 排序是显示偏好，不是数据：单独存一个小键，免得用户排好序换个页签回来就变回去了
+  const SORT_KEY = 'ledger.sort';
+  ui.sort = (() => {
+    try { const v = localStorage.getItem(SORT_KEY); return v && SORT_LABEL[v] ? v : 'recent'; } catch { return 'recent'; }
+  })();
 
   function siteRows(list, terms) {
     if (!list.length) return '';
@@ -254,7 +259,7 @@
               ? `<button class="site-domain" data-open="${esc(a.domain)}" title="打开 ${esc(a.domain)}">${LedgerQuery.highlight(a.domain, terms)}</button>`
               : `<button class="site-domain" data-open="${esc(a.domain)}" title="打开 ${esc(a.domain)}">${esc(a.domain)}</button>`)
             : '';
-      return `<div class="site-row${a.fav ? ' fav' : ''}" data-id="${a.id}" draggable="true">
+      return `<div class="site-row${a.fav ? ' fav' : ''}" data-id="${a.id}">
         <div class="site-icon" style="background:${esc(color)}">${esc(a.name.slice(0, 1).toUpperCase())}</div>
         <div class="site-meta">
           <div class="site-name">${name}${a.category ? `<span class="tag">${esc(a.category)}</span>` : ''}</div>
@@ -306,7 +311,8 @@
       return;
     }
     const hint = ui.cat === TIDY
-      ? '<p class="map-hint">这些站点还没关联身份，点右边的编辑补上。</p>' : '';
+      ? '<p class="map-hint">这些站点还没关联身份，点右边的编辑补上。</p>'
+      : ui.sort === 'manual' ? '<p class="map-hint">按住行拖到想要的位置，松手即保存。收藏置顶只在其它排序里生效。</p>' : '';
     $('#siteList').innerHTML = hint + siteRows(list, terms);
   }
 
@@ -1241,6 +1247,7 @@
     const b = e.target.closest('[data-sort]');
     if (!b) return;
     ui.sort = b.dataset.sort;
+    try { localStorage.setItem(SORT_KEY, ui.sort); } catch { /* 存不下就只是这次生效 */ }
     renderSites();
   };
   // 搜索即时过滤：本地数据全在内存，几十上百条没有必要防抖，反而会显得迟滞
@@ -1363,37 +1370,135 @@
     head.setAttribute('aria-expanded', closed ? 'false' : 'true');
   };
 
-  // drag to reorder
-  let drag = null;
-  document.addEventListener('dragstart', e => {
-    const el = e.target.closest('.wcard[data-id], .site-row[data-id]');
+  // ---------- 拖拽排序 ----------
+  // 原来只挂 HTML5 的 dragstart/dragover/drop：触摸屏上 dragstart 根本不触发，
+  // 手机里一根手指拖不动（桌面端正常，所以一直没暴露）。现在自己实现一套指针拖拽：
+  // 鼠标按下移动 5px 就起拖；触摸要长按 350ms——立刻起拖会和列表滚动抢手势。
+  const ROW = '.wcard[data-id], .site-row[data-id]';
+  const dnd = { el: null, list: null, horizontal: false, active: false, timer: 0, x: 0, y: 0 };
+
+  // 站点只有「自定义」排序下才允许拖。别的排序里拖一下会被立刻排回去，等于骗人。
+  // 注意按钮要按事件目标判断：el 已经是行本身，拿行去 closest('button') 永远是 null。
+  function canDrag(el, target) {
+    if (!el) return false;
+    if (target?.closest('button, a, input, textarea, select')) return false;
+    return !(el.classList.contains('site-row') && ui.sort !== 'manual');
+  }
+  function dndArm(el) {
+    dnd.el = el;
+    dnd.list = el.classList.contains('wcard') ? 'identities' : 'accounts';
+    dnd.horizontal = el.classList.contains('wcard');
+  }
+  const dndBlock = e => { if (dnd.active) e.preventDefault(); };
+  function dndStart() {
+    if (!dnd.el || dnd.active) return;
+    dnd.active = true;
+    dnd.el.classList.add('dragging');
+    document.body.classList.add('dnd-lock');
+    // 长按在 Android 上会弹系统菜单、选框，拖拽期间一律拦掉
+    window.addEventListener('contextmenu', dndBlock, true);
+    window.addEventListener('selectstart', dndBlock, true);
+    navigator.vibrate?.(8);
+  }
+  function dndReset() {
+    clearTimeout(dnd.timer);
+    dnd.timer = 0;
+    if (dnd.el) dnd.el.classList.remove('dragging');
+    document.body.classList.remove('dnd-lock');
+    window.removeEventListener('contextmenu', dndBlock, true);
+    window.removeEventListener('selectstart', dndBlock, true);
+    dnd.el = null; dnd.list = null; dnd.active = false;
+  }
+  function dndMove(x, y) {
+    const el = dnd.el;
     if (!el) return;
-    drag = { id: el.dataset.id, list: el.classList.contains('wcard') ? 'identities' : 'accounts' };
-    e.dataTransfer.effectAllowed = 'move';
+    // 元素自己会挡住下面的目标，但它越过分界就会立刻让位，所以不会卡住
+    const hit = document.elementFromPoint(x, y)?.closest(ROW);
+    if (hit && hit !== el && hit.parentElement === el.parentElement) {
+      const r = hit.getBoundingClientRect();
+      const before = dnd.horizontal ? x < r.left + r.width / 2 : y < r.top + r.height / 2;
+      hit.parentElement.insertBefore(el, before ? hit : hit.nextSibling);
+    }
+    // 拖到边缘时顺手滚一点，长列表里才够得着远处
+    if (dnd.horizontal) {
+      const box = el.parentElement.getBoundingClientRect();
+      if (x < box.left + 60) el.parentElement.scrollLeft -= 14;
+      else if (x > box.right - 60) el.parentElement.scrollLeft += 14;
+    } else if (y < 70) window.scrollBy(0, -14);
+    else if (y > window.innerHeight - 70) window.scrollBy(0, 14);
+  }
+  function dndEnd() {
+    clearTimeout(dnd.timer);
+    dnd.timer = 0;
+    if (!dnd.active || !dnd.el) return dndReset();
+    const el = dnd.el;
+    const ids = [...el.parentElement.querySelectorAll('[data-id]')].map(n => n.dataset.id);
+    const arr = state[dnd.list];
+    // 只写回可见行的相对次序：被搜索/分类筛掉的条目留在原槽位，
+    // 否则拖一次就把它们全挤到末尾了。槽位先取快照，下面再动数组。
+    const slots = ids.map(id => arr.findIndex(x => x.id === id)).filter(i => i >= 0).sort((a, b) => a - b);
+    const picked = ids.map(id => arr.find(x => x.id === id)).filter(Boolean);
+    let changed = false;
+    slots.forEach((slot, k) => {
+      if (arr[slot] !== picked[k]) changed = true;
+      arr[slot] = picked[k];
+    });
+    dndReset();
+    if (!changed) return; // 拖回原处就别写盘，也别白涨一次时钟
+    arr.forEach((x, k) => { if (x.order !== k) { x.order = k; touch(x); } });
+    commit();
+    toast('顺序已保存');
+  }
+
+  // 鼠标：按下后移动 5px 起拖，是桌面端的常规手感
+  document.addEventListener('pointerdown', e => {
+    if (e.pointerType !== 'mouse' || e.button !== 0) return;
+    const el = e.target.closest(ROW);
+    if (!canDrag(el, e.target)) return;
+    dndArm(el); dnd.x = e.clientX; dnd.y = e.clientY;
   });
-  document.addEventListener('dragover', e => {
-    if (e.dataTransfer?.types?.includes('Files')) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; return; }
-    if (drag && e.target.closest('.wcard[data-id], .site-row[data-id]')) e.preventDefault();
+  document.addEventListener('pointermove', e => {
+    if (e.pointerType !== 'mouse' || !dnd.el) return;
+    if (!dnd.active) {
+      if (Math.hypot(e.clientX - dnd.x, e.clientY - dnd.y) < 5) return;
+      dndStart();
+    }
+    e.preventDefault();
+    dndMove(e.clientX, e.clientY);
   });
-  document.addEventListener('drop', e => {
-    // 从系统拖进来的文件优先，别被下面的排序逻辑吞掉
-    const files = e.dataTransfer?.files;
-    if (files && files.length) {
-      e.preventDefault();
-      importFile(files[0]);
+  document.addEventListener('pointerup', e => { if (e.pointerType === 'mouse') dndEnd(); });
+  document.addEventListener('pointercancel', e => { if (e.pointerType === 'mouse') dndEnd(); });
+
+  // 触摸：长按 350ms 起拖；这期间手指移动超过 8px 就认定是在滚列表，放弃
+  document.addEventListener('touchstart', e => {
+    if (e.touches.length !== 1) return;
+    const el = e.target.closest(ROW);
+    if (!canDrag(el, e.target)) return;
+    dndArm(el);
+    dnd.x = e.touches[0].clientX; dnd.y = e.touches[0].clientY;
+    clearTimeout(dnd.timer);
+    dnd.timer = setTimeout(() => { if (dnd.el) dndStart(); }, 350);
+  }, { passive: true });
+  document.addEventListener('touchmove', e => {
+    if (!dnd.el) return;
+    const t = e.touches[0];
+    if (!dnd.active) {
+      if (Math.hypot(t.clientX - dnd.x, t.clientY - dnd.y) > 8) dndReset();
       return;
     }
-    const el = e.target.closest('.wcard[data-id], .site-row[data-id]');
-    if (!drag || !el || el.dataset.id === drag.id) return;
-    e.preventDefault();
-    const arr = state[drag.list];
-    const from = arr.findIndex(x => x.id === drag.id);
-    const to = arr.findIndex(x => x.id === el.dataset.id);
-    if (from < 0 || to < 0) return;
-    arr.splice(to, 0, arr.splice(from, 1)[0]);
-    arr.forEach((x, k) => { x.order = k; touch(x); });
-    drag = null;
-    commit();
+    e.preventDefault(); // 拖拽期间不许滚页面；这个监听器必须非 passive 才生效
+    dndMove(t.clientX, t.clientY);
+  }, { passive: false });
+  document.addEventListener('touchend', () => dndEnd());
+  document.addEventListener('touchcancel', () => dndEnd());
+
+  // 从系统拖文件进来导入：只有这条还需要 HTML5 拖放（网页里没别的途径拿到文件）
+  document.addEventListener('dragover', e => {
+    if (e.dataTransfer?.types?.includes('Files')) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; }
+  });
+  document.addEventListener('drop', e => {
+    const files = e.dataTransfer?.files;
+    if (files && files.length) { e.preventDefault(); importFile(files[0]); }
   });
 
   // ---------- init ----------

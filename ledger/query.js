@@ -49,10 +49,14 @@
   const byRecent = (a, b) => (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0);
   const byName = (a, b) => String(a.name ?? '').localeCompare(String(b.name ?? ''), 'zh-CN');
   const byCategory = (a, b) => String(a.category ?? '').localeCompare(String(b.category ?? ''), 'zh-CN') || byName(a, b);
+  // 手工顺序：没排过的条目（order 为空）统一沉到末尾，彼此保持插入顺序（sort 是稳定的）
+  const byOrder = (a, b) => (a.order ?? 1e9) - (b.order ?? 1e9);
 
-  const SORTS = { recent: byRecent, name: byName, category: byCategory };
+  const SORTS = { recent: byRecent, name: byName, category: byCategory, manual: byOrder };
 
   function sortAccounts(list, mode) {
+    // 自定义排序完全按手工顺序，不把收藏顶上去——否则拖过收藏行会被弹回去，等于跟用户对着干
+    if (mode === 'manual') return [...list].sort(byOrder);
     const cmp = SORTS[mode] || SORTS.recent;
     return [...list].sort((a, b) => {
       const fa = a.fav ? 1 : 0;

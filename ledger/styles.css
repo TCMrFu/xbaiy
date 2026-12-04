@@ -137,6 +137,19 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 /* 计数压在页签上：分类多的时候先知道哪格有东西，少点几次空页 */
 .chip-n { font-size: 11px; opacity: .62; font-variant-numeric: tabular-nums; }
 .filters button.on .chip-n { opacity: .85; }
+/* 拖拽中的行：抬起来一点，并压住 :active 的缩放 */
+.site-row.dragging, .wcard.dragging {
+  position: relative;
+  z-index: 30;
+  transform: scale(1.015);
+  box-shadow: 0 14px 30px rgba(0,0,0,.22);
+  border-color: var(--accent);
+  opacity: .96;
+  transition: none;
+}
+.wcard.dragging { scroll-snap-align: none; }
+/* 拖拽期间禁掉长按选字，否则 Android 会盖一层选框和系统菜单 */
+body.dnd-lock { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 /* 待整理页签用虚线边，跟真分类区分开 */
 .filters button.tidy-chip { border-style: dashed; }
 .filters button.tidy-chip.on { border-style: solid; }
