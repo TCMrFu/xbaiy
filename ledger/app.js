@@ -120,7 +120,7 @@
   let masked = localStorage.getItem('ledger.mask') !== '0';
   const ui = {
     tab: 'wallet', kind: 'email', cat: '全部', focus: null, active: 0, revealed: new Set(), closed: new Set(),
-    q: '', sort: 'recent',
+    q: '', sort: 'recent', sharedOpen: new Set(),
   };
   const shown = (v, id) => (!masked || ui.revealed.has(id)) ? esc(v) : '<span class="masked">' + '•'.repeat(Math.min(14, Math.max(6, String(v ?? '').length))) + '</span>';
 
@@ -331,6 +331,17 @@
       .sort((a, b) => b.sites.length - a.sites.length || (a.id.order ?? 1e9) - (b.id.order ?? 1e9));
     const unlinked = state.accounts.filter(a => !(a.identityIds || []).length);
 
+    // 一个站点可能被两个身份共用（两个邮箱都注册过 GitHub）。若在每张卡里都铺一遍，
+    // 同一行会重复出现好几次，看着像数据重复。这里按卡片顺序（站点多的在前）第一次
+    // 完整显示，后续卡片把共用的收成一行可展开的引用——数字仍然对得上，信息也不丢。
+    const seen = new Set();
+    const laid = groups.map(g => {
+      const own = [], shared = [];
+      for (const a of g.sites) (seen.has(a.id) ? shared : own).push(a);
+      own.forEach(a => seen.add(a.id));
+      return { ...g, own, shared };
+    });
+
     const siteRow = a => {
       const p = findPreset(a.name);
       const color = a.color || p?.[3] || 'var(--site-fallback)';
@@ -346,16 +357,29 @@
       </div>`;
     };
 
-    const card = (key, dot, name, sites, collapsed) => `
+    const sharedBlock = (key, shared) => {
+      const open = ui.sharedOpen.has(key);
+      const names = shared.slice(0, 3).map(a => esc(a.name)).join('、') + (shared.length > 3 ? ' 等' : '');
+      return `<div class="group-shared${open ? ' open' : ''}">
+        <button class="shared-toggle" data-shared-toggle="${key}" aria-expanded="${open ? 'true' : 'false'}">
+          <span>另有 ${shared.length} 个与上方共用 · ${names}</span>
+          <svg class="group-caret" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        ${open ? `<div class="shared-body">${shared.map(siteRow).join('')}</div>` : ''}
+      </div>`;
+    };
+
+    const card = (key, dot, name, own, shared, total, collapsed) => `
       <section class="group-card${collapsed ? ' closed' : ''}">
         <button class="group-head" data-group="${key}" aria-expanded="${collapsed ? 'false' : 'true'}">
           <span class="group-dot" style="background:${dot}"></span>
           <span class="group-name">${name}</span>
-          <span class="group-count">${sites.length}</span>
+          <span class="group-count">${total}</span>
           <svg class="group-caret" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
         </button>
         <div class="group-body">
-          ${sites.length ? sites.map(siteRow).join('') : '<div class="group-empty">这个身份还没有记录任何网站</div>'}
+          ${own.length ? own.map(siteRow).join('') : (shared.length ? '' : '<div class="group-empty">这个身份还没有记录任何网站</div>')}
+          ${shared.length ? sharedBlock(key, shared) : ''}
         </div>
       </section>`;
 
@@ -368,14 +392,14 @@
           ${unlinked.length ? '<button class="tidy-go" data-tidy-go>去整理</button>' : ''}
         </div>`
       : '';
-    wrap.innerHTML = tidy + groups.map(g => {
+    wrap.innerHTML = tidy + laid.map(g => {
       // 打码时所有邮箱都是等长圆点，光靠颜色分不清，借 mapNames 的「类型 + 序号」或标签
       const nm = masked
         ? nameOf(g.id)
         : `<span class="group-kind">${kindName(g.id.type)}</span>${nameOf(g.id)}`;
-      return card('i:' + g.id.id, colorOf(g.id.id), nm, g.sites, ui.closed.has('i:' + g.id.id));
+      return card('i:' + g.id.id, colorOf(g.id.id), nm, g.own, g.shared, g.sites.length, ui.closed.has('i:' + g.id.id));
     }).join('') + (unlinked.length
-      ? card('unlinked', 'var(--sub)', '未关联身份', unlinked, ui.closed.has('unlinked'))
+      ? card('unlinked', 'var(--sub)', '未关联身份', unlinked, [], unlinked.length, ui.closed.has('unlinked'))
       : '');
   }
 
@@ -517,9 +541,13 @@
       <div class="section-title">用哪个身份注册 / 登录（可多选）</div>
       <div id="idPicks">${identityPicksHtml(selected)}</div>
       <div class="section-title">账号名（选填，用来区分同一网站的多个账号）</div>
-      ${names.map(n => `<div class="field"><label>${esc(n)}</label><input data-handle="${esc(n)}" value="${esc(handles[n])}" spellcheck="false"></div>`).join('')}
+      ${names.map(n => `<div class="field">${names.length > 1 ? `<label>${esc(n)}</label>` : ''}<input data-handle="${esc(n)}" value="${esc(handles[n])}" spellcheck="false" placeholder="这个站上你用的用户名，可留空"></div>`).join('')}
       <div class="field"><label>分类</label><select id="aCat">${categories.slice(1).concat('其他').map(c => `<option ${cat === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></div>
-      <div class="field"><label>备注</label><textarea id="aNotes" placeholder="是否开了两步验证、会员到期日…">${esc(notes)}</textarea></div>
+      <div class="field">
+        <label>备注</label>
+        <textarea id="aNotes" placeholder="例：密码 Ab…yz（只记前 2 后 2，中间省略）；已开两步验证；会员 2027-01 到期">${esc(notes)}</textarea>
+        <p class="hint">不用记完整密码：记前几位和后几位，中间用省略号代替，看到就能想起来。</p>
+      </div>
       ${existing ? '<button class="btn danger" id="aDelete">删除这个网站</button>' : ''}
     `, `<button class="btn" id="aSave">保存</button>`);
     $('#idPicks').onclick = e => {
@@ -780,22 +808,27 @@
 
     const accByKey = new Map(state.accounts.map(a => [accKeyOf(a), a]));
     for (const rec of parsed.accounts) {
-      const key = rec.domain ? 'd:' + rec.domain.toLowerCase() : 'n:' + rec.name.toLowerCase();
+      // 域名要以「落库后会用的那个」为准：表格里往往只有站名，域名是这里才从站点表补的。
+      // 之前直接拿 rec.domain 算 key，空域名就成了 n:github，跟已有记录的 d:github.com 对不上，
+      // 于是同一个站被建成两条——站点页和按身份视图里都会看见重复。
+      const p = findPreset(rec.name);
+      const domain = rec.domain || p?.[1] || '';
+      const key = domain ? 'd:' + domain.toLowerCase() : 'n:' + rec.name.toLowerCase();
       const ids = rec.refs.map(r => idByKey.get(r.type + ':' + r.value)?.id).filter(Boolean);
-      const existing = accByKey.get(key);
+      // 再兜一层按名称匹配：老数据里可能有域名空着的同站记录
+      const existing = accByKey.get(key) || accByKey.get('n:' + rec.name.toLowerCase());
       if (existing) {
         const before = (existing.identityIds || []).length;
         const merged = [...new Set([...(existing.identityIds || []), ...ids])];
-        if (merged.length !== before) {
-          existing.identityIds = merged;
-          touch(existing);
-          linked += merged.length - before;
-        }
+        let dirty = false;
+        if (merged.length !== before) { existing.identityIds = merged; linked += merged.length - before; dirty = true; }
+        // 已有的记录域名空着、这次能认出来，就顺手补上，下次导入才能按域名合并
+        if (!existing.domain && domain) { existing.domain = domain; accByKey.set(key, existing); dirty = true; }
+        if (dirty) touch(existing);
         continue;
       }
-      const p = findPreset(rec.name);
       const item = {
-        id: uid(), name: rec.name, domain: rec.domain || p?.[1] || '', color: p?.[3] || '',
+        id: uid(), name: rec.name, domain, color: p?.[3] || '',
         handle: rec.handle || '', identityIds: ids, category: rec.category || '其他',
         notes: rec.notes || '', order: state.accounts.length, clock: touch()
       };
@@ -1358,6 +1391,14 @@
       ui.cat = TIDY;
       renderSites();
       setTab('sites');
+      return;
+    }
+    // 共用站点那一行是纯展开/收起，不参与卡片折叠
+    const tog = e.target.closest('[data-shared-toggle]');
+    if (tog) {
+      const k = tog.dataset.sharedToggle;
+      ui.sharedOpen.has(k) ? ui.sharedOpen.delete(k) : ui.sharedOpen.add(k);
+      renderGroups();
       return;
     }
     const head = e.target.closest('[data-group]');

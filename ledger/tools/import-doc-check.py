@@ -113,11 +113,26 @@ def main():
 	check("txt 也弹出预览", "导入预览" in sheet, sheet[:80].replace("\n", " "))
 	q("document.querySelector('#impGo').click()", 0.9)
 	check("txt 后身份不重复", "3 个身份" in txt("#summary"), txt("#summary"))
-	check("txt 后新增站点", "7 个网站" in txt("#summary"), txt("#summary"))
-
+	# 目录里补了「随手记」之后，txt 里的 4 个站（随手记/招商银行/B站/Notion）都能认出来了
+	check("txt 后新增站点", "8 个网站" in txt("#summary"), txt("#summary"))
 	# 3) 撤销
 	q("document.querySelector('#undoBtn').click()", 0.8)
 	check("撤销回到 4 个网站", "4 个网站" in txt("#summary"), txt("#summary"))
+
+	# 4) 库非空时再导一次同一批：不能把已经在库里的站建成第二条。
+	# 这条覆盖真机上抓到的 bug——表格里只有站名、没有域名时，导入用来比对的 key
+	# 和落库时补上域名后的 key 不一致，同一个站会被建成两条。
+	drop_file(csv_path)
+	check("再导一次也出预览", "导入预览" in txt("#sheetRoot"))
+	q("document.querySelector('#impGo').click()", 1.0)
+	dupes = val("""(()=>{const s=JSON.parse(localStorage['ledger.v1']);
+	    const seen={}, dup=[];
+	    s.accounts.forEach(a=>{const k=(a.domain||a.name).toLowerCase();
+	      if(seen[k]) dup.push(a.name); else seen[k]=1;});
+	    return dup})()""")
+	check("重复导入不会建出第二条同站记录", dupes == [], dupes)
+	check("站点总数仍是 4（没有翻倍）", "4 个网站" in txt("#summary"), txt("#summary"))
+	check("身份也没多出来", "3 个身份" in txt("#summary"), txt("#summary"))
 
 	for p in (csv_path, txt_path):
 		try:

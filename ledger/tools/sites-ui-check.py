@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-端到端验证站点目录在真实页面里的表现：492 条不吃内存/不卡渲染，分类页签齐全，
+端到端验证站点目录在真实页面里的表现：600+ 条不吃内存/不卡渲染，分类页签齐全，
 搜索能命中中英文名与域名，选中后能落到站点页，配色来自目录。
 
 用法：python tools/sites-ui-check.py     （需本地服务在 :8772）
@@ -44,7 +44,8 @@ def main():
 
 	# 目录本身
 	total = val("SiteCatalog.PRESETS.length")
-	check("目录条数 492", total == 492, total)
+	# 目录会持续增补，这里只卡下界，免得每加一批站点就要改测试
+	check("目录条数 >= 600", total >= 600, total)
 	cats = val("SiteCatalog.CATEGORIES.join(',')")
 	check("15 个分类", len(cats.split(",")) == 15, cats)
 
