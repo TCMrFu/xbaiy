@@ -264,7 +264,7 @@
         <div class="site-meta">
           <div class="site-name">${name}${a.category ? `<span class="tag">${esc(a.category)}</span>` : ''}</div>
           ${handle ? `<div class="site-handle">账号：${handle}</div>` : ''}
-          <div class="site-links">${domain ? `<span class="site-domain">${domain}</span>` : ''}${links}</div>
+          <div class="site-links">${domain}${links}</div>
         </div>
         <div class="site-actions">
           <button data-fav="${a.id}" class="fav-btn${a.fav ? ' on' : ''}" title="${a.fav ? '取消收藏' : '收藏并置顶'}" aria-pressed="${a.fav ? 'true' : 'false'}">

@@ -200,6 +200,44 @@ python tools/search-trash-check.py            # 真浏览器：搜索/高亮/收
 python tools/drag-check.py                    # 真浏览器：鼠标拖动、触摸长按拖动、滑动不误触、按钮上不起拖
 ```
 
+## 真机测试
+
+桌面调试浏览器测不出原生壳里的事，这类问题只能在设备上验。前置：
+
+```bash
+ADB=../apk/toolchain/android-sdk/platform-tools/adb.exe
+$ADB install -r ../apk/dist/ledger-1.1-*.apk
+# 看 WebView 的调试 socket（名字带进程号，每次启动都变）
+$ADB shell cat /proc/net/unix | grep devtools
+$ADB forward tcp:9333 localabstract:webview_devtools_remote_<pid>
+```
+
+注意 `capacitor.config.json` 里 `webContentsDebuggingEnabled` 默认是 **false**，调试时临时改 true
+重打包，验完记得改回去（正式包不能留这个口子）。
+
+```bash
+python tools/device-check.py        # 布局、触控尺寸、搜索、点域名走系统浏览器
+python tools/device-drag.py         # 真手势拖动（系统级输入注入）
+```
+
+**这套脚本验出来的、桌面端发现不了的问题**（都已修）：
+
+1. `target="_blank"` 在 Capacitor 的 WebView 里被吞掉——它没开 `setSupportMultipleWindows`。
+   外链必须 `location.href`（走 `bridge.launchIntent()` 交系统浏览器），浏览器里才用 `window.open`。
+2. 站点列表在 384px 视口里横向溢出 46px：`display: grid` 的隐式列是 `auto`，内容
+   min-content 一大就把整列撑出容器（真机 Chrome 87 的圆点比桌面宽，正好越线）。
+   所有竖向列表改成 `grid-template-columns: minmax(0, 1fr)`。
+3. 打码的长串圆点没有断行机会，会把行顶宽或折成两行。加 `max-width + ellipsis + nowrap`。
+4. 点域名的按钮外面多套了一层 `<span class="site-domain">`，`::after` 的 ↗ 画了两遍。
+
+**真机测试的两个坑**：
+
+- 这台设备（Android 11 / WebView 87）的 CDP 桥只放行鼠标注入，`Input.dispatchTouchEvent`
+  发进去页面收不到（鼠标的 `pointerdown` 能收到，`touchstart` 收不到）。真触摸要走系统级
+  `adb shell input motionevent DOWN/MOVE/UP`，那才是真手指路径。
+- 算点击坐标不能拿「屏幕高 − 视口高」估偏移：软键盘弹出时视口从 801 缩到 468，落点直接跑到
+  屏幕外。要从 `uiautomator dump` 里取 WebView 的真实 `bounds`，并先确保键盘已收起。
+
 ## 图标
 
 ```bash
@@ -231,7 +269,7 @@ python tools/make-screenshots.py              # 需调试浏览器（CDP 9222）
 
 1. `index.html` 有 CSP meta：`script-src 'self'`。新增脚本必须走外链，内联事件一律不可用。
 2. `style-src` 含 `'unsafe-inline'`，因为关系图连线要在 JS 里拼 `stroke` 等样式。
-3. **改任何 shell 资源都要 bump `sw.js` 的 `CACHE`**（当前 `ledger-v38`），否则已有客户端会一直跑旧代码。
+3. **改任何 shell 资源都要 bump `sw.js` 的 `CACHE`**（当前 `ledger-v40`），否则已有客户端会一直跑旧代码。
 4. 关系图的连线样式写在 `app.js` 模板字符串里，不在 CSS 里；身份配色是 `styles.css` 的 `--id-1..8`，深浅两套都要配。
 5. 令牌、派生密钥不得写入 localStorage / sessionStorage / URL。
 
