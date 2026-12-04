@@ -35,7 +35,7 @@
     try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch { return null; }
   }
   async function enable(pin, delaySec) {
-    if (!/^\d{4,8}$/.test(pin)) throw new Error('PIN 需要 4 到 8 位数字');
+    if (!/^\d{6,8}$/.test(pin)) throw new Error('PIN 需要 6 到 8 位数字');
     const saltHex = hex(random(16));
     const conf = { salt: saltHex, hash: await hash(pin, saltHex), delay: delaySec || 0 };
     localStorage.setItem(KEY, JSON.stringify(conf));

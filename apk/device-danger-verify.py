@@ -127,7 +127,7 @@ def main():
 	# ---------- 3) 开应用锁后，清库要验 PIN ----------
 	q("document.querySelector('#btnMenu').click()", 0.4)
 	q("document.querySelector('#menu button[data-action=lock]').click()", 0.7)
-	q("(()=>{document.querySelector('#lockP1').value='2468';document.querySelector('#lockP2').value='2468'})()", 0.3)
+	q("(()=>{document.querySelector('#lockP1').value='246896';document.querySelector('#lockP2').value='246896'})()", 0.3)
 	q("document.querySelector('#lockSet').click()", 2.2)
 	check("应用锁已开启", val("!!JSON.parse(localStorage.getItem('ledger.lock')||'null')") is True)
 	check("账本已加密落库", "ledgerEncrypted" in (val("localStorage.getItem('ledger.v1')") or ""),
@@ -145,7 +145,7 @@ def main():
 	check("PIN 错后面板留着", "确认操作" in text("#sheetRoot"))
 	check("PIN 错给了提示", "错误" in text("#toast"), text("#toast"))
 
-	q("(()=>{var el=document.querySelector('#dgP');el.value='2468';el.dispatchEvent(new Event('input'))})()", 0.2)
+	q("(()=>{var el=document.querySelector('#dgP');el.value='246896';el.dispatchEvent(new Event('input'))})()", 0.2)
 	q("document.querySelector('#dgOk').click()", 2.4)
 	check("PIN 对了才清库", counts() == "0/0", counts())
 	check("清库一并解掉应用锁", val("localStorage.getItem('ledger.lock')") is None)
