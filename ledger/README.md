@@ -327,6 +327,10 @@ $ADB forward tcp:9333 localabstract:webview_devtools_remote_<pid>
 python tools/device-check.py        # 布局、触控尺寸、搜索、点域名走系统浏览器
 python tools/device-drag.py         # 真手势拖动（系统级输入注入）
 python ../apk/device-danger-verify.py  # 两个清空入口的二次验证：确认词/PIN 校验、取消不动数据、开锁后要 PIN
+python ../apk/s25-ui-test.py        # 边到边 safe-area、主题切换、输入框可见、清库二次验证
+python ../apk/s25-export-test.py    # 导出加密备份真的落盘（核对 Download 里的文件）
+python ../apk/s25-import-e2e.py     # 5 位 PIN 严格被拒 + 导入备份端到端还原
+python ../apk/s25-lock-import-test.py  # 应用锁开启、回收站转密文
 ```
 
 **这套脚本验出来的、桌面端发现不了的问题**（都已修）：
