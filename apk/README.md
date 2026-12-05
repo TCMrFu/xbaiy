@@ -79,7 +79,7 @@ GRADLE_USER_HOME=D:/wbd输出存储/2026-12-02-17-31-57/apk/.gradle
 | wrapper 下载超时 / 502 | Java 不读 `http_proxy`，代理又对 `services.gradle.org` 返回 502 | 发行包从 `mirrors.cloud.tencent.com/gradle/` 预下到 `.gradle/wrapper/dists/`，构建走直连 |
 | `Your project path contains non-ASCII characters` | 工程在含中文的目录下，AGP 默认拒绝 | `gradle.properties` 里 `android.overridePathCheck=true`；构建能过，但 `aapt2` 会报一条 `android.jar` stat 失败的告警，非致命 |
 | `无效的源发行版：21` | Capacitor 7 要求 JDK 21，装的是 17 | 换 `toolchain/jdk21` |
-| 自适应图标一片空白 | 模板的 `ic_launcher_background` 是 `#FFFFFF`，白图案配白底 | `make-android-icons.cjs` 改成 `#5B5BD6` |
+| 自适应图标一片空白 | 模板的 `ic_launcher_background` 是 `#FFFFFF`，白图案配白底 | `make-android-icons.cjs` 改成取 `BG_MID`（当前金属灰 `#5A626C`） |
 | **装了插件，按返回键毫无反应** | 只装了 Java 侧插件。`capacitor.plugins.json` 只让原生去加载 `AppPlugin` 这个类，而 `window.Capacitor.Plugins.App` 要等 `registerPlugin('App')` 执行后才存在——那个函数在 `@capacitor/core` 的 JS 里，本项目没有打包器就不会自动加载。于是 `if (App)` 恒假，监听从未注册；但 AppPlugin 的 `OnBackPressedCallback` 已经把返回键吃掉了，`hasListeners` 为假且 `canGoBack()` 为假时它的分支什么都不做 | `build-www.py` 把 `@capacitor/core/dist/capacitor.js` 和 `@capacitor/app/dist/plugin.js` 一并打进包，并在 `app.js` 之前按 core → 插件 → app 的顺序引入 |
 
 ## 验证脚本

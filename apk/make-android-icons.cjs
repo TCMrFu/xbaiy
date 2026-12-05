@@ -3,10 +3,9 @@
 // 用法: node make-android-icons.cjs
 const fs = require('fs');
 const path = require('path');
-const { render, renderRGBA, encodePng } = require('../ledger/tools/make-icons.cjs');
+const { render, renderRGBA, encodePng, BG_STOPS, BG_MID, gradientAt } = require('../ledger/tools/make-icons.cjs');
 
 const RES = path.join(__dirname, 'android/app/src/main/res');
-const BRAND = [0x5b, 0x5b, 0xd6]; // --accent
 
 // 密度 → [传统图标边长, 自适应前景边长(108dp)]
 const DENSITIES = [
@@ -31,12 +30,9 @@ function writeMipmaps() {
   }
 }
 
-// 启动图：品牌色底 + 居中的白色卡片图案，尺寸沿用 Capacitor 原图，避免拉伸
-// 启动图：品牌渐变底 + 居中的白色卡片图案，尺寸沿用 Capacitor 原图，避免拉伸。
-// 底色跟图标同一套垂直渐变，否则从启动页进到桌面图标会像两个 App。
-const BRAND_TOP = [0x6e, 0x6b, 0xf2];
-const BRAND_BOT = [0x4a, 0x42, 0xc8];
-
+// 启动图：金属灰渐变底 + 居中的白色卡片图案，尺寸沿用 Capacitor 原图，避免拉伸。
+// 底色直接复用 make-icons.cjs 的 BG_STOPS，否则从启动页进到桌面图标会像两个 App；
+// BRAND 那套常数已经删了，渐变只在 make-icons.cjs 里存一份。
 function writeSplash() {
   const dirs = fs.readdirSync(RES).filter(n => /^drawable(-|$)/.test(n));
   for (const d of dirs) {
@@ -53,10 +49,7 @@ function writeSplash() {
     const buf = Buffer.alloc(W * H * 4);
     for (let y = 0; y < H; y++) {
       // 渐变按整张图的高度算，同一台设备横竖屏的观感才一致
-      const t = Math.min(1, Math.max(0, y / H));
-      const br = Math.round(BRAND_TOP[0] + (BRAND_BOT[0] - BRAND_TOP[0]) * t);
-      const bg = Math.round(BRAND_TOP[1] + (BRAND_BOT[1] - BRAND_TOP[1]) * t);
-      const bb = Math.round(BRAND_TOP[2] + (BRAND_BOT[2] - BRAND_TOP[2]) * t);
+      const [br, bg, bb] = gradientAt(BG_STOPS, y, H);
       for (let x = 0; x < W; x++) {
         const i = (y * W + x) * 4;
         buf[i] = br; buf[i + 1] = bg; buf[i + 2] = bb; buf[i + 3] = 255;
@@ -78,12 +71,14 @@ function writeSplash() {
 // 自适应图标底色：模板给的是 #FFFFFF，白图案配白底等于什么都看不见。
 // 底色用 drawable/ic_launcher_bg_gradient.xml 的渐变（与图标同一套），这里只保证
 // mipmap-anydpi-v26 指向它、并且 color 资源还在（有些 ROM 会读旧引用）。
+// 纯色兜底取渐变中段那个色，而不是随手写一个——它在任何尺寸下都最接近整体观感。
 function writeBackgroundColor() {
+  const hex = '#' + BG_MID.map(v => v.toString(16).padStart(2, '0')).join('').toUpperCase();
   const p = path.join(RES, 'values/ic_launcher_background.xml');
   fs.writeFileSync(p,
     '<?xml version="1.0" encoding="utf-8"?>\n' +
     '<resources>\n' +
-    '    <color name="ic_launcher_background">#5B5BD6</color>\n' +
+    `    <color name="ic_launcher_background">${hex}</color>\n` +
     '</resources>\n');
 
   const grad = path.join(RES, 'drawable/ic_launcher_bg_gradient.xml');

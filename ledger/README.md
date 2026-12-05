@@ -36,7 +36,7 @@ python -m http.server 8765 --bind 127.0.0.1   # 在 ledger/ 目录下执行
 
 | 皮肤 | 气泡 | 默认深浅 |
 |---|---|---|
-| 默认 | 1.0 的浅底紫 `#5b5bd6` / 深色 `#111114` | 浅 |
+| 默认 | 1.0 的浅灰底 / 深色 `#111114`，强调色金属灰 `#5a626c` | 浅 |
 | 夜光 | 深色玻璃 + 霓虹粉 / 青 | 深 |
 | 软糖 | 暖白大圆角 + 糖果粉 | 浅 |
 | 酸柠 | 硬边工具感 + 酸柠绿 | 浅 |
@@ -368,6 +368,24 @@ node tools/make-icons.cjs
 | `apple-touch-icon.png` | iOS 180px，满幅方形（圆角由系统裁） |
 
 改配色或造型时**先改 `icon.svg`，再同步 `make-icons.cjs` 里的常数**并重新生成，两边不要各改一份。
+底色的六个色标在四个地方各存了一份，改动时一起改：`ledger/icon.svg`、`ledger/tools/make-icons.cjs`
+的 `BG_STOPS`、`apk/android/app/src/main/res/drawable/ic_launcher_bg_gradient.xml`、
+`apk/make-android-icons.cjs`（它从 `BG_STOPS` 读，只有 splash 的采样依赖它）。
+
+### 金属灰底色的三个约束
+
+配色是 B 方案「窄高光带」，不是平滑渐变。选它是因为平滑渐变出来是磨砂塑料，
+金属的反光是「顶部一道窄而亮的带 → 迅速沉下去 → 底部因地面反射微提」，差别全在色标的分布而不是色相。
+
+1. **8% 处必须有那道窄高光带**（`#c4cad2`）。把首尾拉成线性插值，金属感立刻消失。
+2. **白线条落点必须够暗**。卡片是 3.4/64 的细描边，底色亮了白线就发虚。
+   `node tools/check-contrast.cjs` 逐点算 WCAG 对比度，五个实测落点当前是 5.8–8.4:1，全部达标；
+   改动色标后跑一遍，低于 4.5:1 就会报警。
+3. **顶边 0% 处要比高光带更暗**，形成「暗边包亮带」的轮廓。否则在白桌面上图标会化进背景。
+   当前顶边 `#9aa2ac` 对纯白 2.58:1，边界可辨。
+
+`node tools/icon-preview.cjs` 出多尺寸 × 多底色的对照图；`node tools/metal-variants.cjs` 是当初
+A/B/C/D 四方案的对比（留着方便以后重新挑）。
 
 安装对话框的预览图（`manifest.screenshots`）另生成：
 
