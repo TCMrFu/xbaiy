@@ -3,10 +3,21 @@
 
     <!-- Base application theme. -->
     <style name="AppTheme" parent="Theme.AppCompat.Light.DarkActionBar">
-        <!-- Customize your theme here. -->
         <item name="colorPrimary">@color/colorPrimary</item>
         <item name="colorPrimaryDark">@color/colorPrimaryDark</item>
         <item name="colorAccent">@color/colorAccent</item>
+        <!-- 状态栏跟应用底色一致，别再露出 Capacitor 模板的靛蓝。
+             运行期会由 JS 通过 LedgerUI 按当前皮肤再改一次，这里只是第一帧的值。 -->
+        <item name="android:statusBarColor">@color/appBg</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:navigationBarColor">@color/appBg</item>
+        <!-- Android 15（API 35）起系统强制 edge-to-edge：内容会画到状态栏和导航栏底下。
+             本项目的页面靠 env(safe-area-inset-*) 留白，而 WebView 对这条的支持不稳定，
+             真按新版走有可能把顶栏顶进状态栏里。targetSdk 还是 35，可以先用官方提供的
+             临时开关维持原布局；等 targetSdk 提到 36（这个开关会被移除）再正经做
+             edge-to-edge + WindowInsets 适配，那时要连同真机一起验。
+             低版本系统会直接忽略这个不认识的属性。 -->
+        <item name="android:windowOptOutEdgeToEdgeEnforcement">true</item>
     </style>
 
     <style name="AppTheme.NoActionBar" parent="Theme.AppCompat.DayNight.NoActionBar">
@@ -16,7 +27,12 @@
     </style>
 
 
+    <!-- 启动屏：底色用 appBg，冷启动时不闪白。windowBackground 同时是启动图的底，
+         深色皮肤下由 values-night 的 colors.xml 自动换成深底。 -->
     <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
         <item name="android:background">@drawable/splash</item>
+        <item name="windowSplashScreenBackground">@color/appBg</item>
+        <item name="android:statusBarColor">@color/appBg</item>
+        <item name="android:windowLightStatusBar">true</item>
     </style>
 </resources>
