@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 深色皮肤下的底色，启动第一帧不至于闪一下白 -->
+    <color name="appBg">#111114</color>
+</resources>

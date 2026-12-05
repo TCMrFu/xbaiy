@@ -1,6 +1,6 @@
 // Offline shell: cache-first for same-origin assets, network-first for navigation.
 // Bump CACHE whenever a shell asset changes, otherwise clients keep running the old code.
-const CACHE = 'ledger-v53';
+const CACHE = 'ledger-v56';
 const SHELL = ['./', './index.html', './styles.css', './app.js', './backup-crypto.js', './sync.js', './applock.js', './sites.js', './query.js', './import-parse.js', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-256.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png',
   './fonts/smiley-sans.woff2', './fonts/syne-700.woff2', './fonts/syne-800.woff2',
   './fonts/nunito-600.woff2', './fonts/nunito-700.woff2', './fonts/nunito-800.woff2',

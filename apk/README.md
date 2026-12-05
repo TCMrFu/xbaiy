@@ -142,22 +142,51 @@ adb shell dumpsys package com.ledger.accounts | grep -E "firstInstallTime|lastUp
 | 加密解密 | 点眼睛图标 | 明文正确显示 |
 | 剪贴板 | 点复制 → 表单长按粘贴 | 拿到 `test.user@example.com` |
 | 系统备份已关闭 | `dumpsys package com.ledger.accounts \| grep flags=` | `flags` 无 `ALLOW_BACKUP`（改 `allowBackup="false"` 之前是有的） |
+| 导出备份 | 应用内导出 → `adb shell ls /sdcard/Download/` | 文件真的落盘，拉回本地能解密还原（含中文与 emoji） |
+| 导入备份 | 系统文件选择器选回刚才那份 | 身份/站点条数一致，备注原样 |
+
+### 导出在 WebView 里原本是坏的
+
+这不是猜的，是 2026-12-05 真机实测出来的：`<a download href="blob:...">` 在安卓 WebView 里
+会走 `WebViewClient.onDownloadStart`，而 Capacitor 没有实现它——没设 `DownloadListener`
+等于把请求直接丢掉。**界面上 toast 照样弹「备份已下载」，文件却根本不存在。**
+
+导入倒是好的（`<input type="file">` 走 `onShowFileChooser`，Capacitor 有实现），
+所以这个组合最坑：数据存得进去、拿不出来，而备份是唯一的灾备手段。
+
+修法是在 `MainActivity` 里加 `@JavascriptInterface` 的 `LedgerDownload.save(name, base64)`：
+Android 10+ 走 MediaStore 写公共 Download 目录（不需要任何存储权限），9 及以下退到
+`getExternalFilesDir(DOWNLOADS)`。JS 侧 `download()` 优先走它，并且**必须据实报落点**——
+同名文件已存在时 MediaStore 会改名成 `xxx (1).json`，提示里要报回查出来的真名。
 
 至此「物理返回键 → `OnBackPressedCallback` → JS 事件」这一跳已在真机确认打通。
 
-### 真机才暴露的两个缺陷（已修）
+### 真机才暴露的四个缺陷（已修）
 
-1. **复制永远失败。** `navigator.clipboard.writeText()` 在 Android WebView 里被拒绝，
+1. **导出永远「成功」但文件不存在。** 见上一节。
+2. **状态栏是 Capacitor 模板的靛蓝 `#3F51B5`。** `styles.xml` 的 `AppTheme` 引的是库里的
+   `colorPrimary`，跟这套浅灰界面完全不搭。现在由 JS 在每次切皮肤/主题时算底色相对亮度，
+   通过 `LedgerUI.setStatusBar(color, lightBg)` 传给原生；原生不维护颜色表，加皮肤不用改 Java。
+   注意 `SYSTEM_UI_FLAG_LIGHT_STATUS_BAR` 的语义是「**背景浅、请把图标画深**」——参数传反了
+   会变成深底深图标，等于看不见。
+3. **软键盘把最后一个输入框顶出视口。** 键盘弹起后视口从 801 缩到 468，备注框底边落在
+   469，正好压在线外。WebView 不会自己把聚焦元素滚进安全区。修法是 `.sheet-body` 加
+   `scroll-padding-bottom` + 输入框 `scroll-margin-bottom: 72px`，并在 `focusin` 后延迟
+   280ms（等键盘动画走完再算视口）调 `scrollIntoView({block:'nearest'})`；同时显式声明
+   `android:windowSoftInputMode="adjustResize"`，免得某些 OEM 回落到 adjustPan。
+4. **复制永远失败。** `navigator.clipboard.writeText()` 在 Android WebView 里被拒绝，
    虽然 Capacitor 的 `BridgeWebChromeClient.onPermissionRequest` 对非摄像头/麦克风请求
    走的是 `request.grant(...)`，实际仍会 reject。改成标准 API 优先、失败降级
    `document.execCommand('copy')`（隐藏 textarea + select），`app.js` 里是 `copyText()`。
    修完真机实测能复制、能粘贴。
-2. **触摸点击后按钮残留橙色焦点环。** 那是 WebView 默认 focus outline 用了系统强调色，
+5. **触摸点击后按钮残留橙色焦点环。** 那是 WebView 默认 focus outline 用了系统强调色，
    桌面 Chrome 只在 `:focus-visible` 时画，WebView 触摸也会画。CSS 改成
    `button:focus{outline:none}` + `button:focus-visible{outline:2px solid var(--accent)}`，
    键盘导航的可访问性保留。
 
 ## 未验证项
 
-- 安全区适配与状态栏颜色（当前在 1080×2400 挖孔屏上无遮挡，但未覆盖刘海/手势条差异机型）。
+- 安全区适配在刘海/手势条机型上的差异（只在一加 8T 1080×2400 挖孔屏验过，状态栏颜色已确认会跟着皮肤走）。
+- Android 15（API 35）的强制 edge-to-edge：当前用 `windowOptOutEdgeToEdgeEnforcement` 维持原布局。
+  等 targetSdk 提到 36（这个开关会被移除）必须正经做 WindowInsets 适配，那时要连同真机一起验。
 - `http://` 的 WebDAV 服务器会被 Android 的明文流量限制挡住（`https://` 不受影响）。

@@ -161,12 +161,13 @@
   };
   const shown = (v, id) => (!masked || ui.revealed.has(id)) ? esc(v) : '<span class="masked">' + '•'.repeat(Math.min(14, Math.max(6, String(v ?? '').length))) + '</span>';
 
-  function toast(text, undo) {
+  function toast(text, undo, ms) {
     const el = $('#toast');
     el.innerHTML = esc(text) + (undo ? '<button id="undoBtn">撤销</button>' : '');
     el.hidden = false;
     clearTimeout(el._timer);
-    el._timer = setTimeout(() => { el.hidden = true; }, undo ? 6000 : 2400);
+    // 出错信息要留久一点，否则用户刚低头找文件，提示已经没了
+    el._timer = setTimeout(() => { el.hidden = true; }, ms || (undo ? 6000 : 2400));
     if (undo) $('#undoBtn').onclick = () => { undo(); el.hidden = true; };
   }
 
@@ -196,6 +197,13 @@
     </div></div>`;
     if (footer) $('#sheetFooter').innerHTML = footer;
     $('.sheet-backdrop').addEventListener('click', e => { if (e.target.classList.contains('sheet-backdrop')) closeSheet(); });
+    // 软键盘弹起后 viewport 缩到 468，最后一个字段会压在边界外。WebView 不会自己把
+    // 聚焦的元素滚进安全区，这里补一手：等键盘动画走完再滚（立刻滚算的还是旧视口）。
+    $('.sheet-body').addEventListener('focusin', e => {
+      const el = e.target;
+      if (!el.matches('input, textarea, select')) return;
+      setTimeout(() => { try { el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch { el.scrollIntoView(); } }, 280);
+    });
     $('#sheetCancel').onclick = closeSheet;
     if ($('#sheetClose')) $('#sheetClose').onclick = closeSheet;
   }
@@ -751,12 +759,40 @@
   }
 
   // ---------- backup ----------
-  function download(name, text) {
+  // 导出落盘。浏览器里用 <a download>，安卓 WebView 里必须走原生通道：
+  // WebView 对 blob: URL 的下载请求交给 WebViewClient.onDownloadStart，而 Capacitor
+  // 没实现它，没设 DownloadListener 就等于把请求丢掉——界面上还会弹「已下载」，
+  // 文件却不存在。原生侧见 MainActivity 里的 LedgerDownload。
+  // 返回 { ok, where }：调用方据此给出真实提示，不能再一律说「已下载」。
+  function toBase64(text) {
+    // btoa 只吃按字节理解的字符串，中文必须先过 TextEncoder，否则抛 InvalidCharacterError
+    const bytes = new TextEncoder().encode(text);
+    let bin = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) {
+      bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    }
+    return btoa(bin);
+  }
+  async function download(name, text) {
+    const native = window.LedgerDownload;
+    if (native && typeof native.save === 'function') {
+      let where;
+      try {
+        where = native.save(name, toBase64(text));
+      } catch (e) {
+        return { ok: false, where: '', reason: e.message || '原生保存调用失败' };
+      }
+      if (typeof where === 'string' && where.startsWith('ERR:')) {
+        return { ok: false, where: '', reason: where.slice(4) };
+      }
+      return { ok: true, where: where || 'Download' };
+    }
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
     a.download = name;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    return { ok: true, where: '浏览器下载目录' };
   }
   function exportSheet() {
     openSheet('导出加密备份', `
@@ -770,9 +806,10 @@
       if (p1 !== $('#expP2').value) return toast('两次密码不一致');
       const text = await BackupCrypto.encrypt(JSON.stringify(state), p1);
       const d = new Date().toISOString().slice(0, 10);
-      download(`ledger-backup-${d}.json`, text);
+      const res = await download(`ledger-backup-${d}.json`, text);
       closeSheet();
-      toast('备份已下载，请妥善保存');
+      if (res.ok) toast(`备份已保存到 ${res.where}`);
+      else toast(`导出失败：${res.reason || '未知原因'}`, undefined, 6000);
     };
   }
   // 导入分两路：.json 当备份还原（加密信封先问密码）；表格 / 记事本文档交给 ImportParse
@@ -1352,7 +1389,25 @@
     theme = next;
     document.documentElement.dataset.theme = next;
     localStorage.setItem('ledger.theme', next);
-    $('meta[name="theme-color"]').content = SKINS[skin][next];
+    const bg = SKINS[skin][next];
+    $('meta[name="theme-color"]').content = bg;
+    syncStatusBar(bg);
+  }
+  // 安卓状态栏跟着当前皮肤/主题走。不这么做的话，状态栏会一直是 Capacitor 模板的
+  // 靛蓝 #3F51B5，跟这套浅灰界面完全打架；而 Android 15 起系统会把内容画到状态栏
+  // 底下，图标颜色不对就更糟——浅底配浅图标等于看不见。
+  // 深浅由底色亮度判断，皮肤换了也自动跟上，不用在原生侧维护一张颜色表。
+  function syncStatusBar(hex) {
+    const ui = window.LedgerUI;
+    if (!ui || typeof ui.setStatusBar !== 'function') return;
+    const m = /^#?([0-9a-f]{6})$/i.exec(String(hex).trim());
+    if (!m) return;
+    const n = parseInt(m[1], 16);
+    const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+    // 相对亮度（sRGB 近似），0.55 是深浅分界，比单纯看 hex 高低更稳。
+    // 传的是「底色是不是浅的」：浅底要深图标，深底要浅图标。
+    const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+    try { ui.setStatusBar('#' + m[1], lum >= 0.55); } catch (e) { /* 非安卓平台无所谓 */ }
   }
   function applySkin(next) {
     skin = SKINS[next] ? next : 'default';
