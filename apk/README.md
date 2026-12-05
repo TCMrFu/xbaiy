@@ -127,7 +127,32 @@ adb shell dumpsys package com.ledger.accounts | grep -E "firstInstallTime|lastUp
 
 但最终判据只有一个：**应用内身份/网站条数还在不在**。任何日志都比不过这一条。
 
-## 真机验证（一加 8T / Android 11 / 1080×2400）
+## 真机验证
+
+### 三星 Galaxy S25 Ultra / Android 17（API 37）/ 1080×2340 / dpr 2.8125
+
+这是目前最严的一台：`targetSdk 35` 在 API 37 上 `windowOptOutEdgeToEdgeEnforcement` 已经失效，
+系统强制 edge-to-edge（`mAppBounds=Rect(0,0-1080,2340)`，不再扣除状态栏/导航栏），
+所以只能靠 CSS 的 `env(safe-area-inset-*)` 撑开。
+
+实测（`apk/s25-ui-test.py`、`s25-export-test.py`、`s25-import-e2e.py`、`s25-lock-import-test.py`）：
+
+| 项 | 做法 | 结果 |
+|---|---|---|
+| safe-area 真实值 | 注入探针读 `env(safe-area-inset-*)` | `top=35px / bottom=15px`，非零，说明 WebView 正确上报了 |
+| 状态栏不压内容 | 读 `.topbar` 的 padding 与 rect | `padTop=53px ≥ 35px`，标题底边 103px，未侵入状态栏 |
+| 手势条不压内容 | 读 `.fab` 底边与 `innerHeight - bottom` | `793 ≤ 817`，无遮挡；全树扫描无溢出元素 |
+| 主题切换 | 点 `#btnTheme` | `light → dark`，body 背景切成 `rgb(17,17,20)`，可切回 |
+| 输入框可见 | 打开添加弹层并聚焦 `#fValue` | 底边 559 < 视口 832，未被挡 |
+| 导出加密备份 | 应用内导出 → `adb shell ls /sdcard/Download/` | 落盘 447 B，属主 `u0_a306`；拉回本地用 Node WebCrypto 解密成功，身份与原文一致 |
+| 导入备份 | 注入 File 走页面自身导入流程 | toast「已导入：1 个身份，0 个网站」，身份数回到 1 |
+| PIN 位数 | 两框都填 5 位 | 被拒，toast「PIN 需要 6 到 8 位数字」 |
+| PIN 正常开启 | 两框填 6 位 | `ledger.lock` 写入成功 |
+| 回收站加密 | 开锁后读 `ledger.trash` | 是 `{ledgerEncrypted:1, app, kdf, iter, salt, iv, ct}` 信封，非明文 |
+| 清库二次验证 | 点「清空全部数据」 | 先出「确认操作」弹层；取消后身份数原样为 1 |
+| 正式包无调试口 | `/proc/net/unix \| grep devtools` | 本应用进程 0 个（另两个 socket 属 Google 短信的 stetho） |
+
+### 一加 8T / Android 11 / 1080×2400
 
 用 `adb` 装到真机后逐项实测，以下全部通过：
 
@@ -186,7 +211,9 @@ Android 10+ 走 MediaStore 写公共 Download 目录（不需要任何存储权�
 
 ## 未验证项
 
-- 安全区适配在刘海/手势条机型上的差异（只在一加 8T 1080×2400 挖孔屏验过，状态栏颜色已确认会跟着皮肤走）。
-- Android 15（API 35）的强制 edge-to-edge：当前用 `windowOptOutEdgeToEdgeEnforcement` 维持原布局。
-  等 targetSdk 提到 36（这个开关会被移除）必须正经做 WindowInsets 适配，那时要连同真机一起验。
+- ~~安全区适配在刘海/手势条机型上的差异~~：已在三星 S25 Ultra（Android 17，挖孔 + 手势条）验证，
+  `env(safe-area-inset-top)=35px`、`bottom=15px` 都正常上报且布局正确。
+- ~~Android 15（API 35）的强制 edge-to-edge~~：在 API 37 上 `windowOptOutEdgeToEdgeEnforcement`
+  已被系统忽略（`mAppBounds` 不再扣除装饰区），实测靠 CSS `env()` 就撑住了，无需 WindowInsets 改造。
+  但若后续把 `targetSdk` 提到 36+，仍需在 Android 14 及以下回测一遍。
 - `http://` 的 WebDAV 服务器会被 Android 的明文流量限制挡住（`https://` 不受影响）。
