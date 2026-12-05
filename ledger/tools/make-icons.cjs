@@ -59,22 +59,43 @@ const sdRoundRect = (x, y, cx, cy, hw, hh, r) => {
   return Math.hypot(ox, oy) + Math.min(Math.max(qx, qy), 0) - r;
 };
 
-const BG = [0x5b, 0x5b, 0xd6];
-const BG_TOP = [0x6e, 0x6b, 0xf2];
-const BG_BOT = [0x4a, 0x42, 0xc8];
+// ---- 金属灰底色 ----
+// 金属感和塑料感的差别不在色相，而在「纵向亮度怎么分布」：
+// 塑料是匀速线性渐变；金属表面反射天光，顶部会压出一道「窄而亮」的高光带，
+// 之后迅速沉下去；最底部因为地面反射再微微回提。
+// 所以关键在第 1→2→3 个色标：0.08 处那道 #c4cad2 的窄带，才是金属的来源。
+// 另一个硬约束是白色图案：卡片上边框落在 y≈20.5/64=32%，那里必须已经够暗，
+// 否则白细线在亮银上会「发虚」（对比度掉到 3:1 以下）。第 4 个色标就是压这个点的。
+const BG_STOPS = [
+  [0.00, [0x9a, 0xa2, 0xac]],
+  [0.08, [0xc4, 0xca, 0xd2]], // 窄高光带：金属感的全部来源
+  [0.16, [0x7d, 0x85, 0x90]],
+  [0.34, [0x5a, 0x62, 0x6c]], // ← 白图案上边框所在，白对比约 5.5:1
+  [0.70, [0x47, 0x4e, 0x57]],
+  [0.92, [0x3d, 0x43, 0x4b]],
+  [1.00, [0x35, 0x3a, 0x42]], // 底：地面反射略回提
+];
+const BG_MID = BG_STOPS[3][1]; // 纯色兜底用（无渐变的场景：旧 ROM、values 里的 color）
+
+// 在色标之间线性插值。分离出来是因为启动图也按它算，两边不能各写一套。
+const gradientAt = (stops, y, h) => {
+  const t = Math.min(1, Math.max(0, y / h));
+  for (let i = 1; i < stops.length; i++) {
+    if (t <= stops[i][0]) {
+      const [t0, c0] = stops[i - 1];
+      const [t1, c1] = stops[i];
+      const k = t1 === t0 ? 0 : (t - t0) / (t1 - t0);
+      return [0, 1, 2].map(j => Math.round(c0[j] + (c1[j] - c0[j]) * k));
+    }
+  }
+  return stops[stops.length - 1][1].slice();
+};
+
+const BG = BG_MID;
 const FG = [0xff, 0xff, 0xff];
 const STROKE = 1.7; // 3.4 的一半，与 icon.svg 的 stroke-width 对应
 
-// 背景是垂直渐变：纯色在深色壁纸和浅色壁纸上都显平，顶部提亮一点才有体积。
-// 前景层（自适应图标）用不到它，直接在下面提前返回。
-const bgAt = y => {
-  const t = Math.min(1, Math.max(0, y / 64));
-  return [
-    Math.round(BG_TOP[0] + (BG_BOT[0] - BG_TOP[0]) * t),
-    Math.round(BG_TOP[1] + (BG_BOT[1] - BG_TOP[1]) * t),
-    Math.round(BG_TOP[2] + (BG_BOT[2] - BG_TOP[2]) * t),
-  ];
-};
+const bgAt = y => gradientAt(BG_STOPS, y, 64);
 
 // 返回该点的不透明度/颜色 [r,g,b,a]，a ∈ [0,1]
 const shade = (x, y, opts) => {
@@ -137,7 +158,7 @@ const renderRGBA = (size, opts = {}) => {
 
 const render = (size, opts) => encodePng(size, size, renderRGBA(size, opts));
 
-module.exports = { render, renderRGBA, encodePng };
+module.exports = { render, renderRGBA, encodePng, BG_STOPS, BG_MID, gradientAt };
 
 if (require.main === module) {
   const dir = path.join(__dirname, '..');

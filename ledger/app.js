@@ -1374,7 +1374,7 @@
 
   // ---------- skins ----------
   const SKINS = {
-    default: { name: '默认', light: '#f5f5f7', dark: '#111114', theme: 'light', swatch: '#5b5bd6' },
+    default: { name: '默认', light: '#f5f5f7', dark: '#111114', theme: 'light', swatch: '#5a626c' },
     night:   { name: '夜光', light: '#F4F0FF', dark: '#07060B', theme: 'dark',  swatch: '#FF3D8F' },
     candy:   { name: '软糖', light: '#FFF6F2', dark: '#2A2428', theme: 'light', swatch: '#F25C7A' },
     acid:    { name: '酸柠', light: '#F3F3F0', dark: '#0B0B0B', theme: 'light', swatch: '#C8F000' }

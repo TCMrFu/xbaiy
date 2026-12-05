@@ -1,7 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 自适应图标底色：与 icon.svg / make-icons.cjs 的 BRAND_TOP→BRAND_BOT 同一套垂直渐变。
+<!-- 自适应图标底色：与 icon.svg / make-icons.cjs 的 BG_STOPS 同一套垂直渐变。
      用 drawable 而不是 @color，否则 API>=26 的图标是纯色、API<26 的 legacy 图标是渐变，
-     同一台设备在不同桌面环境下会看到两种底色。 -->
+     同一台设备在不同桌面环境下会看到两种底色。
+     六个色标是刻意的：金属的亮度沿纵向不是匀速的（顶部高光带 → 中段沉下去 → 底部回提），
+     两点线性插值出来的是塑料感。改动时四个地方要一起改：
+       ledger/icon.svg、ledger/tools/make-icons.cjs、apk/make-android-icons.cjs、本文件。 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
@@ -16,8 +19,13 @@
                 android:startY="0"
                 android:endX="54"
                 android:endY="108">
-                <item android:offset="0" android:color="#FF6E6BF2" />
-                <item android:offset="1" android:color="#FF4A42C8" />
+                <item android:offset="0" android:color="#FF9AA2AC" />
+                <item android:offset="0.08" android:color="#FFC4CAD2" />
+                <item android:offset="0.16" android:color="#FF7D8590" />
+                <item android:offset="0.34" android:color="#FF5A626C" />
+                <item android:offset="0.70" android:color="#FF474E57" />
+                <item android:offset="0.92" android:color="#FF3D434B" />
+                <item android:offset="1" android:color="#FF353A42" />
             </gradient>
         </aapt:attr>
     </path>

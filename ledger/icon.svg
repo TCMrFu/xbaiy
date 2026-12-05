@@ -1,8 +1,17 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
   <defs>
+    <!-- 金属灰：多色标而不是两端线性插值。8% 处那道窄高光带是金属感的全部来源——
+         塑料是匀速渐变，金属反射天光会在顶部压出一道窄而亮的带，然后迅速沉下去，
+         底部再因地面反射微微回提。34% 那个色标压在白卡片上边框的位置，
+         那里必须够暗（白对比约 5.5:1），否则白细线在亮银上会发虚。 -->
     <linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#6e6bf2"/>
-      <stop offset="1" stop-color="#4a42c8"/>
+      <stop offset="0" stop-color="#9aa2ac"/>
+      <stop offset="0.08" stop-color="#c4cad2"/>
+      <stop offset="0.16" stop-color="#7d8590"/>
+      <stop offset="0.34" stop-color="#5a626c"/>
+      <stop offset="0.70" stop-color="#474e57"/>
+      <stop offset="0.92" stop-color="#3d434b"/>
+      <stop offset="1" stop-color="#353a42"/>
     </linearGradient>
   </defs>
   <rect width="64" height="64" rx="15" fill="url(#g)"/>
